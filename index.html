@@ -121,9 +121,11 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--navy-2);outline-off
 .pegar{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border-radius:12px;background:var(--sunk);border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:500;-webkit-user-select:text;user-select:text}
 .pegar:focus{outline:2px solid var(--navy-2);outline-offset:1px}
 .agregar{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px dashed var(--line-2);border-radius:12px;color:var(--navy-tx);font:inherit;font-weight:600;cursor:pointer;background:var(--card);padding:0 10px}
-.visor{position:fixed;inset:0;background:rgb(5 8 15/.94);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
-.visor[hidden]{display:none}.visor img{max-width:100%;max-height:100%;border-radius:8px}
-.visor button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px}
+.visor{position:fixed;inset:0;background:rgb(5 8 15/.97);z-index:70;display:flex;flex-direction:column;align-items:center;gap:14px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom))}
+.visor[hidden]{display:none}
+.visor-marco{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+.visor-marco img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border:5px solid #fff;border-radius:12px;box-shadow:0 0 0 1px rgb(255 255 255/.25),0 12px 40px rgb(0 0 0/.55)}
+.visor-x{max-width:340px;flex:none;background:#fff;color:#16233B}
 .chipf{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}.chipf .ic{width:14px;height:14px}
 .capa.grupo{z-index:35}
 .capa{position:fixed;inset:0;background:var(--bg);z-index:40;overflow:auto}
@@ -142,7 +144,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--navy-2);outline-off
 <nav class="tabs" id="tabs"></nav>
 <div id="pane" class="capa" hidden><header class="barra"><button class="atras" id="pBack" aria-label="Atrás"></button><div class="titulos"><h1 id="pTit"></h1></div></header><main><form id="frm" class="form" novalidate></form></main></div>
 <div id="grupoV" class="capa grupo" hidden><header class="barra"><button class="atras" id="gBack" aria-label="Atrás"></button><div class="titulos"><h1 id="gTit"></h1><div class="sub" id="gSub"></div></div></header><main id="gMain"></main></div>
-<div id="visor" class="visor" hidden><img id="visorImg" alt="Foto"><button class="atras" id="visorX" aria-label="Cerrar">✕</button></div>
+<div id="visor" class="visor" hidden><div class="visor-marco" id="visorMarco"><img id="visorImg" alt="Foto"></div><button class="btn visor-x" id="visorX">Cerrar</button></div>
 <div id="vault" class="capa baul" hidden><header class="barra"><span class="marca" id="vIco"></span><div class="titulos"><h1>Baúl</h1><div class="sub" id="vSum"></div></div><button class="atras" id="vClose" aria-label="Cerrar baúl" style="width:auto;padding:0 14px">Cerrar</button></header>
 <main><div class="mosaico"><button class="tile" id="vAdd" type="button"><span id="vAddIc"></span>Nueva nota</button><button class="tile claro" id="vChg" type="button"><span id="vChgIc"></span>Cambiar palabra secreta</button></div><div class="lista" id="vList"></div></main></div>
 <div id="toast" class="toast" hidden role="status"><span id="tMsg"></span><button id="tAct" hidden>Deshacer</button></div>
@@ -533,7 +535,8 @@ async function agregarFotos(files){for(const f of files){try{ff.nuevos.push(awai
 function quitarFoto(r){const [t,v]=[r.slice(0,1),r.slice(2)];if(t==='k'){ff.keep=ff.keep.filter(k=>k!==v);ff.quitar.push(v)}else ff.nuevos.splice(+v,1);pintarFotos()}
 async function verFoto(r){let b=null;if(r.startsWith('n:'))b=ff.nuevos[+r.slice(2)];else if(r.startsWith('k:'))b=await fotoLeer(r.slice(2));else b=await fotoGet(r);if(!b)return toast('No encontré esa foto en este celular');
   $('#visorImg').src=URL.createObjectURL(b);$('#visor').hidden=false}
-$('#visorX').addEventListener('click',()=>{$('#visor').hidden=true});$('#visor').addEventListener('click',e=>{if(e.target.id==='visor')$('#visor').hidden=true});
+$('#visorX').addEventListener('click',()=>{$('#visor').hidden=true});$('#visor').addEventListener('click',e=>{if(e.target.id==='visor'||e.target.id==='visorMarco')$('#visor').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#visor').hidden)$('#visor').hidden=true});
 function guardarFotos(id){const keys=[...ff.keep],base=Date.now().toString(36);
   ff.nuevos.forEach((b,i)=>{const k=id+':'+base+i;keys.push(k);fotoPut(k,b).catch(()=>toast('No se pudo guardar una foto'))});
   ff.quitar.forEach(k=>fotoDel(k));return keys}
