@@ -83,7 +83,7 @@ button.tarjeta{cursor:pointer}button.tarjeta:active{transform:scale(.98)}
 .btn:active{transform:scale(.97)}.btn.sec{background:var(--card);color:var(--navy-tx);border:1px solid var(--line-2)}
 .btn.peligro{background:none;color:var(--red);border:1px solid var(--red)}
 .form{display:flex;flex-direction:column;gap:12px}
-.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted);font-weight:600}
+.campo[hidden]{display:none}.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--muted);font-weight:600}
 input,select,textarea{font:inherit;font-size:16px;font-weight:400;color:var(--fg);background:var(--card);border:1px solid var(--line-2);border-radius:12px;padding:11px 13px;width:100%;min-height:48px}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--navy-2);box-shadow:0 0 0 3px var(--navy-soft)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--navy-2);outline-offset:2px}
@@ -118,7 +118,9 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--navy-2);outline-off
 .fotos .ft{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--sunk);padding:0;cursor:pointer}
 .fotos .ft img{width:100%;height:100%;object-fit:cover;display:block}
 .fotos .x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:13px;border:0;background:rgb(0 0 0/.6);color:#fff;font:700 14px/26px system-ui;padding:0;cursor:pointer}
-.agregar{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px dashed var(--line-2);border-radius:12px;color:var(--navy-tx);font-weight:600;cursor:pointer;background:var(--card)}
+.pegar{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border-radius:12px;background:var(--sunk);border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:500;-webkit-user-select:text;user-select:text}
+.pegar:focus{outline:2px solid var(--navy-2);outline-offset:1px}
+.agregar{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px dashed var(--line-2);border-radius:12px;color:var(--navy-tx);font:inherit;font-weight:600;cursor:pointer;background:var(--card);padding:0 10px}
 .visor{position:fixed;inset:0;background:rgb(5 8 15/.94);z-index:70;display:flex;align-items:center;justify-content:center;padding:16px}
 .visor[hidden]{display:none}.visor img{max-width:100%;max-height:100%;border-radius:8px}
 .visor button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px}
@@ -160,7 +162,7 @@ avance:"M3 17l6-6 4 4 8-8M14 7h7v7",doc:"M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0
 buscar:"M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-6-6",meta:"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
 cliente:"M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2",reloj:"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 3",subir:"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 9l5-5 5 5M12 4v12",mic:"M9 5a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10a7 7 0 0 0 14 0M8 21h8M12 17v4",camara:"M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0",nota:"M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4",llave:"M15 9m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M10.5 13.5L3 21M5 19l2 2M7 17l2 2"};
 const ico=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const CAT_G=['Obra y construcción','Alimentación','Vivienda','Servicios públicos','Transporte','Vehículo','Salud','Educación','Familia','Ropa y personal','Ocio y salidas','Créditos y deudas','Impuestos','Seguros','Otros gastos'];
+const CAT_G=['Alimentación','Vivienda','Obra y construcción','Servicios públicos','Transporte','Vehículo','Salud','Educación','Familia','Ropa y personal','Ocio y salidas','Créditos y deudas','Impuestos','Seguros','Otros gastos'];
 const CAT_I=['Honorarios','Utilidades de empresas','Salario','Arriendos','Reembolsos','Otros ingresos'];
 const METODOS=['Efectivo','Tarjeta débito','Tarjeta crédito','Transferencia','Nequi / Daviplata'];
 const EMPRESAS=['Flassservic SAS','Ingeinnova Territorial SAS','Construcciones y Soluciones Correa SAS','Persona natural (arquitecto)','Otra'];
@@ -385,6 +387,7 @@ $('#frm').addEventListener('input',e=>{const t=e.target;
   if(t.name==='tipo'){$('#fCat').innerHTML=opts(t.value==='Ingreso'?CAT_I:CAT_G)}
   if(t.id==='fEstado'){const x=ESTADOS.find(z=>z[0]===t.value);if(x)$('#fProb').value=x[1]}});
 $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic();return}
+  if(e.target.closest('#fPegarBtn')){pegarBoton();return}
   const fx=e.target.closest('[data-quitar]');if(fx){quitarFoto(fx.dataset.quitar);return}const fv=e.target.closest('[data-ver]');if(fv){verFoto(fv.dataset.ver);return}if(e.target.id!=='fDel'||!editing)return;const {kind,o}=editing;
   if(kind==='diario'){const d=cfg().diario;closeForm();if(d)conGoogle(async()=>{try{await gApi('DELETE','/'+encodeURIComponent(d.id));const c={...cfg()};delete c.diario;put({...c,id:'config',kind:'config'});toast('Recordatorio diario eliminado')}catch(err){gErr(err)}});return}
   if(!o)return;
@@ -517,7 +520,9 @@ function grupoForm(g){return `<label class="campo">Nombre<input name="nombre" ma
   <label class="campo">Presupuesto del grupo (opcional)<input name="presupuesto" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${g&&g.presupuesto?esc(g.presupuesto.toLocaleString('es-CO')):''}"></label>
   ${fotosBlock()}
   <label class="campo">¿Grupo terminado?<select name="cerrado"><option value="no">No, sigue activo</option><option value="si"${g?.cerrado?' selected':''}>Sí, ya terminó (se oculta)</option></select></label>`}
-function fotosBlock(){return `<div class="campo">Fotos e imágenes<div class="fotos" id="fFotos"></div><label class="agregar">${ico('camara')} Agregar fotos<input type="file" accept="image/*" multiple id="fFotoIn" hidden></label></div>`}
+function fotosBlock(){return `<div class="campo">Fotos e imágenes<div class="fotos" id="fFotos"></div>
+  <div class="fila2"><label class="agregar">${ico('camara')} Agregar fotos<input type="file" accept="image/*" multiple id="fFotoIn" hidden></label><button type="button" class="agregar" id="fPegarBtn">${ico('doc')} Pegar foto</button></div>
+  <div class="pegar" id="fPegar" contenteditable="true" role="textbox" aria-label="Pega aquí una foto copiada">o mantén presionado aquí y toca <b>Pegar</b></div></div>`}
 function initFotos(o,cifr){fotoLeer=cifr?vFotoGet:(k=>fotoGet(k));ff={keep:[...fotosDe(o)],nuevos:pendingFoto?[pendingFoto]:[],quitar:[]};pendingFoto=null;pintarFotos()}
 function pintarFotos(){const c=$('#fFotos');if(!c)return;
   c.innerHTML=ff.keep.map(k=>`<div class="ft" data-ver="k:${esc(k)}"><img alt="" data-k="${esc(k)}"><button type="button" class="x" data-quitar="k:${esc(k)}" aria-label="Quitar foto">×</button></div>`).join('')
@@ -532,6 +537,15 @@ $('#visorX').addEventListener('click',()=>{$('#visor').hidden=true});$('#visor')
 function guardarFotos(id){const keys=[...ff.keep],base=Date.now().toString(36);
   ff.nuevos.forEach((b,i)=>{const k=id+':'+base+i;keys.push(k);fotoPut(k,b).catch(()=>toast('No se pudo guardar una foto'))});
   ff.quitar.forEach(k=>fotoDel(k));return keys}
+document.addEventListener('paste',e=>{if($('#pane').hidden||!$('#fFotos'))return;
+  const fs=[...(e.clipboardData?.files||[])].filter(f=>/^image\//.test(f.type));
+  if(!fs.length){if(e.target.id==='fPegar'){e.preventDefault();toast('Lo que copiaste no es una foto')}return}
+  e.preventDefault();agregarFotos(fs);toast(fs.length===1?'Foto pegada':fs.length+' fotos pegadas');const pz=$('#fPegar');if(pz)pz.blur()});
+$('#frm').addEventListener('input',e=>{if(e.target.id==='fPegar')e.target.innerHTML='o mantén presionado aquí y toca <b>Pegar</b>'});
+async function pegarBoton(){try{if(!navigator.clipboard||!navigator.clipboard.read)throw 0;const its=await navigator.clipboard.read(),bl=[];
+  for(const it of its){const t=it.types.find(x=>/^image\//.test(x));if(t)bl.push(await it.getType(t))}
+  if(!bl.length)return toast('No hay ninguna foto copiada');agregarFotos(bl);toast(bl.length===1?'Foto pegada':bl.length+' fotos pegadas')}
+  catch(e){toast('Mantén presionado el recuadro gris y toca Pegar');const pz=$('#fPegar');if(pz)pz.focus()}}
 async function fotoDel(k){try{const d=await idb();d.transaction('f','readwrite').objectStore('f').delete(k)}catch(e){}}
 
 /* ---------- Google Calendar: la app crea, cambia y borra tus recordatorios (sin servidor) ---------- */
