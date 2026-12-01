@@ -453,6 +453,7 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   }else rec={...cfg(),id:'config',kind:'config',presupuesto:digits(fd.presupuesto)};
   if((kind==='cli'||kind==='proy')&&o?.recs)rec.recs=o.recs;
   const cerro=rec.recs?.length&&((kind==='cli'&&!ABIERTA.includes(rec.estado))||(kind==='proy'&&!ACTIVOS.includes(rec.estado)));
+  if(kind==='cli'&&rec.estado==='Aceptó'&&o?.estado!=='Aceptó'){closeForm();const pr=aceptarCliente(rec);toast('Pasó a Contratos como adjudicado',()=>deshacerAceptar(o||null,pr));if(cerro)borrarRecs(rec,true);return}
   closeForm();put(rec);toast('Guardado');if(cerro)borrarRecs(rec,true)});
 $('#pBack').addEventListener('click',closeForm);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#pane').hidden)closeForm()});
@@ -472,9 +473,8 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='addR'){const x=items.get(b.dataset.pid);if(x)openForm('recordar',null,null,{pid:x.id,texto:recTexto(x),fecha:masDias(3),hora:'09:00'})}
   if(a==='editR'){const x=items.get(b.dataset.pid),r=x&&(x.recs||[]).find(y=>y.id===b.dataset.rid);if(r)openForm('recordar',{pid:x.id,r,texto:r.texto,fecha:r.fecha,hora:r.hora})}
   if(a==='gcfg')openForm('gcfg');if(a==='diario')openForm('diario');if(a==='gConectar')conGoogle(()=>{toast('Google Calendar conectado');render()});
-  if(a==='winC'){const c=items.get(b.dataset.id);if(c){const cc={...c,estado:'Aceptó',cerrada:today()};put(cc);if(cc.recs?.length)borrarRecs(cc,true);
-    openForm('proy',null,null,{nombre:(c.que||c.cliente).slice(0,140),objeto:c.que,cliente:c.cliente,empresa:c.empresa,valor:c.valor||0,ant:c.ant||'',estado:'Adjudicado',prob:90,notas:c.notas});
-    toast('¡Bien! Completa los datos del contrato')}}
+  if(a==='winC'){const c=items.get(b.dataset.id);if(c){const cc={...c,estado:'Aceptó',cerrada:today()};const pr=aceptarCliente(cc);if(cc.recs?.length)borrarRecs(cc,true);
+    openForm('proy',pr);toast('¡Bien! Ya está en Contratos. Completa utilidad y tiempo',()=>deshacerAceptar(c,pr))}}
   if(a==='backup')hacerCopia();
   if(a==='csvC')copyCsv([['Cliente','Teléfono','Qué se cotizó','Valor cotizado','Anticipo %','Anticipo','Empresa','Enviada','Estado','Días pensando','Último contacto','Notas'],...all('cli').map(c=>[c.cliente,c.tel,c.que,c.valor,c.ant||'',antV(c)||'',c.empresa,c.enviada,c.estado,dias(c.enviada,ABIERTA.includes(c.estado)?null:c.cerrada),c.ultimo,c.notas])],'Posibles clientes');
   if(a==='editMP'&&vault){const m=vault.movs.find(x=>x.id===b.dataset.id);if(m){vPing();openForm('mov',m,null,{priv:true})}}
@@ -486,6 +486,14 @@ $('#main').addEventListener('click',onAct);$('#gMain').addEventListener('click',
 $('#hAcc').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;cur=new Date(cur.getFullYear(),cur.getMonth()+(b.dataset.act==='mPrev'?-1:1),1);render()});
 $('#main').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#movList').innerHTML=listaMovs(mes().movs)}});
 $('#main').addEventListener('change',e=>{if(e.target.classList.contains('restIn')){const f=e.target.files[0];e.target.value='';if(f)restaurarCopia(f);return}if(e.target.classList.contains('fotoIn')){const f=e.target.files[0];e.target.value='';if(f)leerFactura(f);return}if(e.target.id==='fEst'){fEst=e.target.value;render()}if(e.target.id==='fCli'){fCli=e.target.value;render()}});
+
+/* ---------- Cotización aceptada: pasa sola a Contratos ---------- */
+function aceptarCliente(c){const ya=c.proyId&&items.get(c.proyId);if(ya){put(c);return ya}
+  const publico=/alcald|gobern|hospital|e\.?s\.?e\b|municip|ministerio|instituto|universidad|secretar|comit[eé]|federaci|departament|empresa social|polic|ej[eé]rcito|banco agrario/i.test(c.cliente||'');
+  const pr={id:newId('p'),kind:'proy',nombre:(c.que||c.cliente||'Contrato').slice(0,140),objeto:c.que||'',cliente:c.cliente||'',empresa:c.empresa,tipoP:publico?'Contrato público':'Contrato privado',
+    valor:c.valor||0,estado:'Adjudicado',prob:90,util:0,ant:c.ant||0,antRec:'',inicio:'',meses:0,notas:[c.notas,c.tel?'Tel. '+c.tel:''].filter(Boolean).join('\n'),desdeCot:c.id,creado:new Date().toISOString()};
+  put(pr);put({...c,proyId:pr.id});return pr}
+function deshacerAceptar(antes,pr){if(pr)del(pr.id);if(antes)put(antes)}
 
 /* ---------- Mover grupos y movimientos al baúl (cifrados) y sacarlos ---------- */
 function guardarFotosPriv(id){const keys=[...ff.keep],base=Date.now().toString(36);
