@@ -114,6 +114,15 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--navy-2);outline-off
 .recs{display:flex;flex-direction:column;gap:6px;margin-top:10px}
 .recs .mini{justify-content:flex-start;text-align:left;width:100%;font-weight:500}
 .recs .mini.vencido{color:var(--muted);text-decoration:line-through}
+.tareas{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.tarea-f{display:flex;align-items:center;gap:2px}
+.tarea{flex:1;display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--fg);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.tarea .caja{width:24px;height:24px;flex:none;border-radius:7px;border:2px solid var(--line-2);display:grid;place-items:center;color:var(--green-ink);background:var(--card)}
+.tarea.hecha .caja{background:var(--green-tile);border-color:transparent}
+.tarea .tx{flex:1}.tarea.hecha .tx{text-decoration:line-through;color:var(--muted)}
+.tarea .fl{font-size:12px;color:var(--muted)}.tarea .fl.vence{color:var(--red);font-weight:600}
+.tarea-ed{flex:none;min-width:40px;min-height:44px;border:0;background:none;color:var(--muted);cursor:pointer}
+.tareas .mini{align-self:flex-start}
 .fotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .fotos .ft{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--sunk);padding:0;cursor:pointer}
 .fotos .ft img{width:100%;height:100%;object-fit:cover;display:block}
@@ -163,6 +172,7 @@ mas:"M4 6h16M4 12h16M4 18h16",sumar:"M12 5v14M5 12h14",menos:"M5 12h14",atras:"M
 avance:"M3 17l6-6 4 4 8-8M14 7h7v7",doc:"M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zM9 13h6M9 17h6",
 buscar:"M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-6-6",meta:"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
 cliente:"M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2",reloj:"M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 7v5l3 3",bajar:"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 11l5 5 5-5M12 4v12",subir:"M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2M7 9l5-5 5 5M12 4v12",mic:"M9 5a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 10a7 7 0 0 0 14 0M8 21h8M12 17v4",camara:"M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2M9 13a3 3 0 1 0 6 0a3 3 0 1 0-6 0",nota:"M4 20h4L18.5 9.5a2.83 2.83 0 0 0-4-4L4 16v4M13.5 6.5l4 4",llave:"M15 9m-6 0a6 6 0 1 0 12 0a6 6 0 1 0-12 0M10.5 13.5L3 21M5 19l2 2M7 17l2 2"};
+IC.check="M5 12l5 5 9-10";IC.lapiz="M4 20h4L19 9l-4-4L4 16v4M13.5 6.5l4 4";
 const ico=n=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${IC[n]}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const CAT_G=['Alimentación','Vivienda','Obra y construcción','Servicios públicos','Transporte','Vehículo','Salud','Educación','Familia','Ropa y personal','Ocio y salidas','Créditos y deudas','Impuestos','Seguros','Otros gastos'];
 const CAT_I=['Honorarios','Utilidades de empresas','Salario','Arriendos','Reembolsos','Otros ingresos'];
@@ -193,13 +203,13 @@ const dias=(a,b)=>a?Math.max(0,Math.round((new Date((b||today())+'T12:00')-new D
 const fcorta=iso=>{if(!iso)return'';const[y,m,d]=iso.split('-');return d+'/'+m+'/'+y};
 
 /* ---------- guardado ---------- */
-function setStatus(s){const el=$('#sync');el.className='sync'+(s==='db'?'':s==='local'?' off':' mal');
-  el.textContent={db:'En línea · todo guardado en tu cuenta',local:'Guardado en este navegador',slow:'Sin conexión todavía · lo que ves puede no estar al día',err:'Se perdió la conexión · recarga la página'}[s]||''}
+function setStatus(s){const el=$('#sync');el.className='sync'+(s==='db'||s==='drive'?'':s==='local'||s==='driveErr'?' off':' mal');
+  el.textContent={db:'En línea · todo guardado en tu cuenta',local:'Guardado en este navegador',slow:'Sin conexión todavía · lo que ves puede no estar al día',err:'Se perdió la conexión · recarga la página',drive:'Sincronizado con tu Google Drive',driveErr:'Sin conexión con Google Drive · se guarda aquí y se sube después'}[s]||''}
 function loadLocal(){try{const a=JSON.parse(localStorage.getItem(LS)||'[]');items=new Map(a.map(o=>[o.id,o]))}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify([...items.values()]))}catch(e){}}
 function fail(e){toast(e&&e.code==='quota_exceeded'?'Se llenó el espacio: borra movimientos antiguos':'No se pudo guardar. Revisa la conexión')}
-async function put(o){items.set(o.id,o);render();if(coll){try{await coll.doc(o.id).set(o)}catch(e){fail(e)}}else saveLocal()}
-async function del(id){items.delete(id);render();if(coll){try{await coll.doc(id).delete()}catch(e){fail(e)}}else saveLocal()}
+async function put(o){o._t=Date.now();items.set(o.id,o);render();if(coll){try{await coll.doc(o.id).set(o)}catch(e){fail(e)}}else{saveLocal();syMarca(o)}}
+async function del(id){items.delete(id);render();if(coll){try{await coll.doc(id).delete()}catch(e){fail(e)}}else{saveLocal();syMarca({id,_del:1,_t:Date.now()})}}
 function toast(msg,undo){$('#tMsg').textContent=msg;undoFn=undo||null;$('#tAct').hidden=!undo;$('#toast').hidden=false;clearTimeout(tTimer);tTimer=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},undo?7000:2600)}
 
 /* ---------- piezas ---------- */
@@ -220,7 +230,13 @@ function proyCard(p){const d=p.inicio?new Date(p.inicio+'T12:00'):null,est=p.est
   ${p.ant?`<div class="t-sub" style="margin-top:8px">Anticipo ${esc(p.ant)}%: <b style="color:var(--navy-tx)">${esc(mshort(antV(p)))}</b> · ${p.antRec?'recibido el '+esc(fcorta(p.antRec)):'pendiente'}</div>`:''}
   <div class="prog"><div style="width:${Math.max(0,Math.min(100,+p.prob||0))}%"></div></div>
   <div class="t-pie"><span class="chip${cls}">${esc(est)}</span><span>${esc(p.prob||0)}% probable</span><span>${d?'Inicia '+esc(d.toLocaleDateString('es-CO',{month:'short',year:'numeric'})):'Sin fecha de inicio'}</span></div></button>
-  ${ACTIVOS.includes(est)?`<div class="acc">${antPend(p)?`<span class="nota">Anticipo por cobrar: <b>${esc(money(antV(p)))}</b></span>`:''}<span style="flex:1"></span><button class="mini" data-act="addR" data-pid="${esc(p.id)}">${ico('reloj')} Recordarme</button>${antPend(p)?`<button class="mini verde" data-act="antP" data-id="${esc(p.id)}">Recibí el anticipo</button>`:''}</div>`:''}${recsHtml(p)}</div>`}
+  ${ACTIVOS.includes(est)?`<div class="acc">${antPend(p)?`<span class="nota">Anticipo por cobrar: <b>${esc(money(antV(p)))}</b></span>`:''}<span style="flex:1"></span><button class="mini" data-act="addR" data-pid="${esc(p.id)}">${ico('reloj')} Recordarme</button>${antPend(p)?`<button class="mini verde" data-act="antP" data-id="${esc(p.id)}">Recibí el anticipo</button>`:''}</div>`:''}${recsHtml(p)}${ACTIVOS.includes(est)?tareasHtml(p):''}</div>`}
+const tareasDe=pid=>all('tarea').filter(t=>t.proy===pid).sort((a,b)=>(a.hecha-b.hecha)||((a.fecha||'9')+(a.creado||'')).localeCompare((b.fecha||'9')+(b.creado||'')));
+const tareasPend=()=>{const ps=new Map(all('proy').filter(p=>ACTIVOS.includes(p.estado)).map(p=>[p.id,p]));return all('tarea').filter(t=>!t.hecha&&ps.has(t.proy)).map(t=>({t,p:ps.get(t.proy)})).sort((a,b)=>((a.t.fecha||'9')+(a.t.creado||'')).localeCompare((b.t.fecha||'9')+(b.t.creado||'')))};
+function tareaRow(t,nom){const v=!t.hecha&&t.fecha&&t.fecha<=today();
+  return `<div class="tarea-f"><button class="tarea${t.hecha?' hecha':''}" data-act="tgT" data-id="${esc(t.id)}" aria-pressed="${t.hecha?'true':'false'}"><span class="caja">${t.hecha?ico('check'):''}</span><span class="tx">${esc(t.txt)}${nom?`<span class="fl" style="display:block">${esc(nom)}</span>`:''}</span>${t.fecha&&!t.hecha?`<span class="fl${v?' vence':''}">${t.fecha===today()?'Hoy':esc(fcorta(t.fecha).slice(0,5))}</span>`:''}</button><button class="tarea-ed" data-act="editT" data-id="${esc(t.id)}" aria-label="Editar tarea">${ico('lapiz')}</button></div>`}
+function tareasHtml(p){const ts=tareasDe(p.id),pend=ts.filter(t=>!t.hecha),hech=ts.filter(t=>t.hecha).sort((a,b)=>(b.hechaEl||'').localeCompare(a.hechaEl||'')).slice(0,3);
+  return `<div class="tareas">${[...pend,...hech].map(t=>tareaRow(t)).join('')}<button class="mini" data-act="addT" data-pid="${esc(p.id)}">${ico('sumar')} ${pend.length?'Otra tarea':'Agregar tarea'}</button></div>`}
 const recsHtml=x=>(x.recs||[]).length?`<div class="recs">${x.recs.slice().sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora)).map(r=>`<button class="mini${r.fecha<today()?' vencido':''}" data-act="editR" data-pid="${esc(x.id)}" data-rid="${esc(r.id)}">${ico('reloj')} ${esc(cap(new Date(r.fecha+'T12:00').toLocaleDateString('es-CO',{weekday:'short',day:'numeric',month:'short'})))} ${esc(r.hora)} · ${esc(r.texto)}</button>`).join('')}</div>`:'';
 function cliCard(c){
   const abierta=ABIERTA.includes(c.estado),n=dias(c.enviada,abierta?null:c.cerrada),tone=!abierta?'fin':n>21?'mal':n>7?'ojo':'';
@@ -266,6 +282,7 @@ function vInicio(){
   ${(()=>{const ab=all('cli').filter(c=>ABIERTA.includes(c.estado));if(!ab.length)return'';const mx=Math.max(...ab.map(c=>dias(c.enviada)));return `<button class="tarjeta fila" data-act="go" data-v="clientes"><div><div class="t-nom">${ab.length} ${ab.length===1?'cliente pensando':'clientes pensando'} una cotización</div><div class="t-sub">La más antigua lleva ${mx} ${mx===1?'día':'días'}</div></div>${ico('reloj')}</button>`})()}
   <div class="mosaico"><button class="tile" data-act="addG">${ico('menos')}Anotar gasto</button><button class="tile verde" data-act="addI">${ico('sumar')}Anotar ingreso</button>
   ${tilesIA()}<button class="tile claro" data-act="addP">${ico('obra')}Nuevo contrato</button><button class="tile claro" data-act="go" data-v="gastos">${ico('avance')}¿En qué se va la plata?</button></div>
+  ${(()=>{const tp=tareasPend();if(!tp.length)return'';return `<h2>Tareas pendientes (${tp.length})</h2><div class="tareas">${tp.slice(0,6).map(x=>tareaRow(x.t,x.p.nombre)).join('')}${tp.length>6?`<button class="mini" data-act="go" data-v="contratos">Ver las ${tp.length}</button>`:''}</div>`})()}
   <h2>Últimos movimientos</h2><div class="lista">${ult.length?ult.map(movCard).join(''):vacio('Aún no has anotado nada. Empieza con “Anotar gasto”.')}</div>
   ${prox.length?`<h2>Contratos que vienen</h2><div class="lista">${prox.map(proyCard).join('')}</div>`:''}`}
 function vGastos(){
@@ -300,6 +317,7 @@ function vMas(){
   ${gid()?`<button class="tarjeta fila" data-act="gConectar"><div><div class="t-nom">Google Calendar</div><div class="t-sub">${gTok&&Date.now()<gExp?'Conectado':'Listo · toca para conectar ahora'}</div></div>${ico('reloj')}</button>
   <button class="tarjeta fila" data-act="diario"><div><div class="t-nom">Recordatorio diario de gastos</div><div class="t-sub">${cfg().diario?'Todos los días a las '+esc(cfg().diario.hora):'Sin activar'}</div></div>${ico('reloj')}</button>`:''}
   <button class="tarjeta fila" data-act="gcfg"><div><div class="t-nom">${gid()?'Cambiar conexión con Google':'Conectar Google Calendar'}</div><div class="t-sub">${gid()?'ID de cliente guardado':'Pega aquí el ID de cliente de Google'}</div></div>${ico('llave')}</button>
+  ${coll?'':`<button class="tarjeta fila" data-act="syncCfg"><div><div class="t-nom">Sincronizar con Google Drive</div><div class="t-sub">${syUrl()?'Activo · iPhone, iPad y widget con los mismos datos':'Para ver lo mismo en el iPhone, el iPad y el widget'}</div></div>${ico('subir')}</button>`}
   <button class="tarjeta fila" data-act="csvM"><div><div class="t-nom">Copiar movimientos</div><div class="t-sub">Para pegar en Excel</div></div>${ico('doc')}</button>
   <button class="tarjeta fila" data-act="csvP"><div><div class="t-nom">Copiar contratos</div><div class="t-sub">Para pegar en Excel</div></div>${ico('doc')}</button>
   <h2>Copia de seguridad</h2>
@@ -307,7 +325,7 @@ function vMas(){
   <div class="mosaico"><button class="tile claro" data-act="backup">${ico('doc')}Guardar copia</button><label class="tile claro">${ico('subir')}Restaurar copia<input type="file" accept=".json,application/json" class="restIn" hidden></label></div>
   <h2>Excel</h2>
   <button class="tarjeta fila" data-act="csvC"><div><div class="t-nom">Copiar posibles clientes</div><div class="t-sub">Para pegar en Excel</div></div>${ico('doc')}</button>
-  <p class="nota">${coll?'Tus datos se guardan en tu cuenta de Claude y los ves igual en el celular y el computador.':'Tus datos se guardan en este navegador. Para tenerlos en el celular y el computador a la vez, abre la versión de Claude.'}</p>`}
+  <p class="nota">${coll?'Tus datos se guardan en tu cuenta de Claude y los ves igual en el celular y el computador.':(syUrl()?'Tus datos se guardan en este equipo y en tu Google Drive. Las fotos quedan solo en cada equipo.':'Tus datos se guardan en este navegador. Para tenerlos en el iPhone, el iPad y el widget a la vez, activa “Sincronizar con Google Drive”.')}</p>`}
 
 function render(){if(!$('#grupoV').hidden)renderGrupo();
   const v={inicio:vInicio,gastos:vGastos,contratos:vContratos,clientes:vClientes,mas:vMas}[view]||vInicio;
@@ -367,10 +385,19 @@ function vEntryForm(o){return `<label class="campo">Título<input name="titulo" 
   ${fotosBlock()}<p class="nota">Las fotos del baúl quedan cifradas con tu palabra secreta y solo en este celular. La app no puede borrarlas de tu galería: hazlo tú en Fotos (ver abajo).</p>`}
 function vSetupForm(){return `<p class="nota">Para abrir el baúl, escribe esta palabra en el buscador de Gastos y dale Enter. No aparece en ninguna parte. Si la olvidas, lo que haya en el baúl no se puede recuperar.</p>
   <label class="campo">Palabra o frase secreta<input type="password" name="p1" autocomplete="new-password" autocapitalize="off" autocorrect="off"></label><label class="campo">Repítela<input type="password" name="p2" autocomplete="new-password" autocapitalize="off" autocorrect="off"></label>`}
-const TIT={traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
+function tareaForm(t){const ps=all('proy').filter(p=>ACTIVOS.includes(p.estado)||p.id===t?.proy);
+  return `<label class="campo">¿Qué hay que hacer?<textarea name="txt" rows="2" maxlength="300" placeholder="Ej.: Entregar acta parcial 2">${esc(t?.txt||'')}</textarea></label>
+  <label class="campo">Contrato<select name="proy">${ps.map(p=>`<option value="${esc(p.id)}"${p.id===t?.proy?' selected':''}>${esc(p.nombre)}</option>`).join('')}</select></label>
+  <label class="campo">Para cuándo (opcional)<input type="date" name="fecha" value="${esc(t?.fecha||'')}"></label>
+  ${t?.id?`<label class="campo" style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" name="hecha" value="si" style="width:22px;height:22px"${t.hecha?' checked':''}> Ya está hecha</label>`:''}`}
+function syncForm(){return `<p class="nota">Pega el enlace de tu script de Google. Empieza por <b>https://script.google.com/</b> y termina en <b>?k=</b> con tu clave. Hazlo en cada equipo: iPhone, iPad y computador.</p>
+  <p class="nota"><b>Antes de activarlo, guarda una copia de seguridad en cada equipo</b> (abajo, en “Guardar copia”).</p>
+  <label class="campo">Enlace de sincronización<input name="syurl" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec?k=…" value="${esc(syUrl())}"></label>
+  <p class="nota">Déjalo vacío para dejar de sincronizar. Las fotos siguen guardadas solo en cada equipo.</p>`}
+const TIT={tarea:o=>o?.id?'Editar tarea':'Nueva tarea',sync:()=>'Google Drive',traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
 function openForm(kind,o,tipo,pre){
   editing={kind,o,priv:!!(pre&&pre.priv)};tipo=o?.tipo||pre?.tipo||tipo||'Gasto';
-  const body={traer:traerForm,grupo:()=>grupoForm(o),recordar:()=>recForm(o||pre),gcfg:gcfgForm,diario:diarioForm,dictar:dictarForm,cli:()=>cliForm(o||pre),mov:()=>movForm(o||pre,tipo),proy:()=>proyForm(o||pre),budget:budgetForm,ventry:()=>vEntryForm(o),vsetup:vSetupForm,vchange:vSetupForm}[kind]();
+  const body={tarea:()=>tareaForm(o||pre),sync:syncForm,traer:traerForm,grupo:()=>grupoForm(o),recordar:()=>recForm(o||pre),gcfg:gcfgForm,diario:diarioForm,dictar:dictarForm,cli:()=>cliForm(o||pre),mov:()=>movForm(o||pre,tipo),proy:()=>proyForm(o||pre),budget:budgetForm,ventry:()=>vEntryForm(o),vsetup:vSetupForm,vchange:vSetupForm}[kind]();
   $('#pTit').textContent=TIT[kind](o);
   const conDel=o||(kind==='diario'&&cfg().diario);
   $('#frm').innerHTML=body+`<div class="error" id="fErr" hidden></div><button class="btn">${kind==='dictar'?'Entender lo que dije':kind==='recordar'||kind==='diario'?'Guardar en Google Calendar':'Guardar'}</button>${conDel?'<button type="button" class="btn peligro" id="fDel">Eliminar</button>':''}`;
@@ -401,7 +428,7 @@ $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic
   if(kind==='recordar'){const {pid,r}=o;closeForm();conGoogle(async()=>{try{await gApi('DELETE','/'+encodeURIComponent(r.id));const x=items.get(pid);if(x)put({...x,recs:(x.recs||[]).filter(y=>y.id!==r.id)});toast('Recordatorio eliminado de Google Calendar')}catch(err){gErr(err)}});return}
   if(kind==='ventry'){if(!vault)return;vault.entries=vault.entries.filter(x=>x.id!==o.id);closeForm();renderVault();vSave();toast('Nota eliminada',()=>{if(vault){vault.entries.unshift(o);renderVault();vSave()}});return}
   if(kind==='grupo')$('#grupoV').hidden=true;
-  closeForm();del(o.id);if(o.recs?.length)borrarRecs(o,false);toast(kind==='grupo'?'Grupo eliminado (sus gastos quedan sin grupo)':kind==='mov'?'Movimiento eliminado':kind==='cli'?'Cotización eliminada':'Contrato eliminado',()=>put(o))});
+  closeForm();del(o.id);if(o.recs?.length)borrarRecs(o,false);toast(kind==='grupo'?'Grupo eliminado (sus gastos quedan sin grupo)':kind==='mov'?'Movimiento eliminado':kind==='cli'?'Cotización eliminada':kind==='tarea'?'Tarea eliminada':'Contrato eliminado',()=>put(o))});
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   const fd=Object.fromEntries(new FormData($('#frm'))),{kind,o}=editing,bad=m=>{const x=$('#fErr');x.textContent=m;x.hidden=false};
   if(kind==='traer'){if(!vault){closeForm();return}const sel=[...$('#frm').querySelectorAll('input[name=sel]:checked')].map(x=>x.value);if(!sel.length)return bad('Marca lo que quieres llevar al baúl.');
@@ -437,6 +464,13 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
     const keys=[...ff.keep],nuevos=ff.nuevos,quitar=ff.quitar,base=Date.now().toString(36);
     nuevos.forEach((b,i)=>{const k='v:'+ve.id+':'+base+i;keys.push(k);vFotoPut(k,b,vault.key).catch(()=>toast('No se pudo guardar una foto'))});quitar.forEach(k=>fotoDel(k));ve.fotos=keys;
     const i=vault.entries.findIndex(x=>x.id===ve.id);if(i>=0)vault.entries[i]=ve;else vault.entries.unshift(ve);closeForm();renderVault();vSave();return}
+  if(kind==='tarea'){const txt=(fd.txt||'').trim();if(!txt)return bad('Escribe la tarea.');if(!fd.proy)return bad('Elige el contrato.');
+    const h=o?.id?fd.hecha==='si':false;
+    const t={...(o?.id?o:{}),id:o?.id||newId('t'),kind:'tarea',proy:fd.proy,txt,fecha:fd.fecha||'',hecha:h,hechaEl:h?(o?.hechaEl||today()):'',creado:o?.creado||new Date().toISOString()};
+    closeForm();put(t);toast(o?.id?'Tarea guardada':'Tarea agregada');return}
+  if(kind==='sync'){const v=(fd.syurl||'').trim();if(v&&!/^https:\/\/script\.google(usercontent)?\.com\/\S+[?&]k=\S+/.test(v))return bad('El enlace debe empezar por https://script.google.com/ y llevar ?k= con tu clave.');
+    try{if(v)localStorage.setItem(SYK,v);else localStorage.removeItem(SYK)}catch(err){}
+    closeForm();if(v){syOk=0;toast('Sincronizando…');sincronizar().then(()=>toast(syOk?'Listo: sincronizado con Google Drive':'No se pudo conectar. Revisa el enlace'))}else{setStatus('local');toast('Sincronización desactivada')}render();return}
   let rec;
   if(kind==='mov'){const monto=digits(fd.monto);if(!monto)return bad('Escribe cuánto fue.');if(!fd.fecha)return bad('Elige la fecha.');
     const PV=editing.priv;if(PV&&!vault){closeForm();return}
@@ -468,6 +502,8 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='addG')openForm('mov',null,'Gasto');if(a==='addI')openForm('mov',null,'Ingreso');if(a==='addP')openForm('proy');if(a==='budget')openForm('budget');
   if(a==='dictar'){openForm('dictar')}
   if(a==='addC')openForm('cli');if(a==='editC')openForm('cli',items.get(b.dataset.id));
+  if(a==='addT')openForm('tarea',null,null,{proy:b.dataset.pid});if(a==='editT')openForm('tarea',items.get(b.dataset.id));if(a==='syncCfg')openForm('sync');
+  if(a==='tgT'){const t=items.get(b.dataset.id);if(t){const h=!t.hecha;put({...t,hecha:h,hechaEl:h?today():''});toast(h?'Tarea hecha':'Tarea pendiente otra vez',()=>put({...t}))}}
   if(a==='antP'){const p=items.get(b.dataset.id);if(p){put({...p,antRec:today()});toast('Anticipo recibido hoy',()=>put(p))}}
   if(a==='segC'){const c=items.get(b.dataset.id);if(c){put({...c,ultimo:today()});toast('Seguimiento anotado: hoy')}}
   if(a==='addR'){const x=items.get(b.dataset.pid);if(x)openForm('recordar',null,null,{pid:x.id,texto:recTexto(x),fecha:masDias(3),hora:'09:00'})}
@@ -534,7 +570,7 @@ async function restaurarCopia(f){let d;try{d=JSON.parse(await f.text())}catch(e)
   window.__confirmaBaul=null;toast('Restaurando…');
   for(const [k,b64] of Object.entries(d.fotos||{})){try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await fotoPut(k,new Blob([u]))}catch(e){}}
   for(const x of d.items){if(x&&x.id)items.set(x.id,x)}
-  if(coll){for(const x of d.items){try{await coll.doc(x.id).set(x)}catch(e){}}}else saveLocal();
+  if(coll){for(const x of d.items){try{await coll.doc(x.id).set(x)}catch(e){}}}else{saveLocal();for(const x of d.items){if(x&&x.id){x._t=Date.now();syMarca(x)}}}
   render();toast('Listo: '+nI+' registros y '+nF+' fotos restaurados')}
 
 /* ---------- Grupos de gastos y fotos ---------- */
@@ -769,9 +805,33 @@ $('#main').addEventListener('keydown',async e=>{if(e.target.id!=='q'||e.key!=='E
   let ok=false;for(const c of cands){if(await vTry(c)){ok=true;break}}
   if(ok){q='';e.target.value='';e.target.blur();$('#movList').innerHTML=listaMovs(mes().movs);openVault()}});
 
+/* ---------- Sincronización con Google Drive (iPhone, iPad y widget) ---------- */
+const SYK='sync-drive',SYC='sync-cola';
+let syCola=(()=>{try{return JSON.parse(localStorage.getItem(SYC)||'{}')||{}}catch(e){return {}}})(),syT=0,syAndando=false,syOk=0;
+function syUrl(){try{return localStorage.getItem(SYK)||''}catch(e){return ''}}
+function syGuardaCola(){try{localStorage.setItem(SYC,JSON.stringify(syCola))}catch(e){}}
+function syProg(ms){clearTimeout(syT);syT=setTimeout(()=>{syT=0;sincronizar()},ms)}
+function syMarca(o){if(!syUrl()||coll)return;syCola[o.id]=o;syGuardaCola();syProg(1200)}
+function syMezcla(srv){let c=false;
+  for(const [id,s] of Object.entries(srv||{})){if(!s||syCola[id])continue;const l=items.get(id);
+    if(s._del){if(l&&(l._t||0)<=s._t){items.delete(id);c=true}continue}
+    if(!l||(s._t||0)>(l._t||0)){items.set(id,s);c=true}}
+  return c}
+async function sincronizar(){const u=syUrl();if(!u||coll)return;if(syAndando){syProg(3000);return}syAndando=true;
+  try{const r=await fetch(u,{cache:'no-store'});const d=await r.json();if(!d||d.error||!d.items)throw new Error(d&&d.error||'respuesta');
+    for(const o of items.values()){const s=d.items[o.id];if(!syCola[o.id]&&(!s||(!s._del&&(o._t||0)>(s._t||0))))syCola[o.id]=o}
+    let c=syMezcla(d.items);const env=Object.values(syCola);
+    if(env.length){const r2=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({items:env})});const d2=await r2.json();if(!d2||d2.error||!d2.items)throw new Error(d2&&d2.error||'respuesta');
+      env.forEach(o=>{if(syCola[o.id]===o)delete syCola[o.id]});syGuardaCola();if(syMezcla(d2.items))c=true}
+    if(c){saveLocal();render()}syOk=Date.now();setStatus('drive')}
+  catch(e){setStatus('driveErr');if(Object.keys(syCola).length)syProg(20000)}
+  finally{syAndando=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sincronizar()});
+setInterval(()=>{if(document.visibilityState==='visible')sincronizar()},60000);
+
 /* ---------- arranque ---------- */
 window.addEventListener('hashchange',route);
-loadLocal();route();setStatus('local');
+loadLocal();route();setStatus('local');if(syUrl())sincronizar();
 if(gid())gLoad().then(gInit).catch(()=>{});
 (async()=>{
   if(!window.claude||!claude.use)return;
