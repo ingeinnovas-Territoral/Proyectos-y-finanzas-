@@ -1,8 +1,10 @@
 // Widget "Mis pendientes" para Scriptable (iPhone y iPad)
-// Muestra todo lo que tienes por hacer en la app Mis finanzas:
+// Dos secciones separadas: 💼 FINANZAS (app Mis finanzas) y 🦺 OBRAS (app Control de Obras).
+// De la app Mis finanzas muestra:
 //   • tareas de tus contratos activos       • anticipos por cobrar
 //   • clientes a los que debes llamar        • recordatorios que creaste en la app
 //   • y tus contratos activos (aunque no tengan pendientes)
+// De Control de Obras: avance vs. tiempo de cada obra, bitácora sin llenar, saldos por pagar y materiales por agotarse.
 // Además te manda un resumen cada mañana y un aviso el día en que vence cada tarea.
 // Al tocar el widget se abre la lista: toca un pendiente para marcarlo o actuar.
 //
@@ -15,6 +17,8 @@ const DIAS_LLAMAR = 7;                     // a partir de cuántos días sin con
 const ACTIVOS = ['Prospecto', 'En formulación', 'Propuesta enviada', 'Adjudicado', 'En ejecución'];
 const ABIERTA = ['Esperando respuesta', 'En negociación'];
 const AZUL = new Color('#1F3864'), VERDE = new Color('#97C459'), ROJO = new Color('#FF7A70'), AMBAR = new Color('#FAC775'), CELESTE = new Color('#7FB2F0');
+const NARANJA = new Color('#EF9F27'), NARANJA_OSC = new Color('#412402');
+const APP_OBRAS = 'https://ingeinnovas-territoral.github.io/Control-obras/';
 const fm = FileManager.local();
 const CACHE = fm.joinPath(fm.documentsDirectory(), 'tareas-obra-cache.json');
 const AVISOS = fm.joinPath(fm.documentsDirectory(), 'tareas-obra-avisos.json');
@@ -81,25 +85,37 @@ function armar(items) {
   const pend = L.filter(x => x.tipo !== 'hecha')
     .sort((a, b) => (a.urg - b.urg) || (a.fecha + (a.hora || '')).localeCompare(b.fecha + (b.hora || '')) || ((b.dias || 0) - (a.dias || 0)));
   const hechas = L.filter(x => x.tipo === 'hecha');
-  const venc = pend.filter(x => x.urg === 0).length, deHoy = pend.filter(x => x.urg === 1).length;
-  return { pend, hechas, contratos, cps, venc, deHoy };
+  // ----- Obras (vienen de la app Control de Obras) -----
+  const dow = new Date(h + 'T12:00').getDay();
+  const obras = vals.filter(x => x.kind === 'obra' && !x.terminada).map(o => {
+    const falta = o.hoy === h ? o.faltaBitacora : (dow !== 0 && o.ultBitacora !== h);
+    const P = [];
+    if (falta) P.push({ tipo: 'bitacora', o, txt: 'Llenar la bitácora de hoy', sub: o.nombre, urg: 1, ruta: 'bitacora' });
+    (o.materiales || []).forEach(m => P.push({ tipo: 'material', o, txt: (m.estado === 'Agotado' ? 'Agotado: ' : m.estado === 'Por agotarse' ? 'Por agotarse: ' : 'Revisar: ') + m.nombre + (m.queda > 0 ? ' (' + m.queda + ' ' + m.und + ')' : ''), sub: o.nombre, urg: m.estado === 'Agotado' ? 1 : 3, ruta: 'almacen' }));
+    (o.saldos || []).forEach(x => P.push({ tipo: 'pago', o, txt: 'Pagar a ' + x.quien + ' ' + plata(x.saldo), sub: o.nombre + (x.que ? ' · ' + x.que : ''), urg: 3, ruta: 'contratos' }));
+    return { o, pend: P, n: P.length };
+  }).sort((a, b) => (b.o.atrasada - a.o.atrasada) || (b.n - a.n) || a.o.nombre.localeCompare(b.o.nombre));
+  const pendO = obras.flatMap(x => x.pend).sort((a, b) => a.urg - b.urg);
+  const venc = pend.filter(x => x.urg === 0).length + obras.filter(x => x.o.atrasada).length, deHoy = pend.filter(x => x.urg === 1).length + pendO.filter(x => x.urg === 1).length;
+  return { pend, hechas, contratos, cps, venc, deHoy, obras, pendO, total: pend.length + pendO.length };
 }
 
-const ICONO = { tarea: 'circle', anticipo: 'banknote.fill', cliente: 'phone.fill', recordatorio: 'bell.fill' };
-const EMOJI = { tarea: '⭕️', anticipo: '💰', cliente: '📞', recordatorio: '🔔', hecha: '✅' };
+const ICONO = { tarea: 'circle', anticipo: 'banknote.fill', cliente: 'phone.fill', recordatorio: 'bell.fill', bitacora: 'book.closed.fill', material: 'shippingbox.fill', pago: 'dollarsign.circle.fill' };
+const EMOJI = { tarea: '⭕️', anticipo: '💰', cliente: '📞', recordatorio: '🔔', hecha: '✅', bitacora: '📒', material: '📦', pago: '💵' };
 
 // ---------- Recordatorios en el teléfono ----------
 async function programarAvisos(items) {
   try {
-    const { pend, venc, deHoy } = armar(items);
+    const { pend, venc, deHoy, obras, pendO, total } = armar(items);
     let viejos = []; try { viejos = JSON.parse(fm.readString(AVISOS)); } catch (e) {}
     if (viejos.length) Notification.removePending(viejos);
     const ids = [], abrir = 'scriptable:///run/' + encodeURIComponent(Script.name());
     const r = new Notification(); r.identifier = 'mf-resumen'; r.threadIdentifier = 'mis-pendientes'; r.openURL = abrir;
     r.title = '🔨 Tus pendientes de hoy';
-    r.body = !pend.length ? 'Todo al día ✓' :
-      plural(pend.length, 'pendiente', 'pendientes') + (venc ? ' · ' + plural(venc, 'atrasado', 'atrasados') : '') + (deHoy ? ' · ' + deHoy + ' para hoy' : '') + '\n' +
-      pend.slice(0, 4).map(x => EMOJI[x.tipo] + ' ' + x.txt).join('\n');
+    r.body = !total ? 'Todo al día ✓' :
+      plural(total, 'pendiente', 'pendientes') + (venc ? ' · ' + plural(venc, 'atrasado', 'atrasados') : '') + (deHoy ? ' · ' + deHoy + ' para hoy' : '') +
+      (pend.length ? '\n💼 Finanzas: ' + pend.slice(0, 2).map(x => x.txt).join(' · ') : '') +
+      (obras.length ? '\n🦺 Obras: ' + (pendO.length ? pendO.slice(0, 2).map(x => x.txt + ' (' + x.o.nombre + ')').join(' · ') : 'al día') : '');
     r.setDailyTrigger(HORA_RESUMEN, MIN_RESUMEN, true); await r.schedule(); ids.push(r.identifier);
     const ahora = new Date();
     for (const x of pend) {
@@ -109,6 +125,14 @@ async function programarAvisos(items) {
       const n = new Notification(); n.identifier = 'mf-t-' + x.t.id; n.threadIdentifier = 'mis-pendientes'; n.openURL = abrir;
       n.title = '📅 Hoy vence: ' + x.txt; n.body = '🏗️ ' + x.sub;
       n.setTriggerDate(cuando); await n.schedule(); ids.push(n.identifier);
+    }
+    // Bitácora sin llenar: aviso a las 5 p. m.
+    const cinco = new Date(); cinco.setHours(17, 0, 0, 0);
+    const sinBit = pendO.filter(x => x.tipo === 'bitacora');
+    if (sinBit.length && cinco > ahora) {
+      const b = new Notification(); b.identifier = 'mf-bitacora'; b.threadIdentifier = 'mis-obras'; b.openURL = APP_OBRAS;
+      b.title = '📒 Falta la bitácora de hoy'; b.body = sinBit.map(x => '🦺 ' + x.o.nombre).join('\n');
+      b.setTriggerDate(cinco); await b.schedule(); ids.push(b.identifier);
     }
     fm.writeString(AVISOS, JSON.stringify(ids));
   } catch (e) { /* si iOS no deja programar avisos, el widget sigue funcionando */ }
@@ -139,6 +163,58 @@ function chip(st, txt, fondoC, colorT, sim) {
 }
 function diaTxt() { const d = new Date(); const s = d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' }); return s.charAt(0).toUpperCase() + s.slice(1); }
 
+function barra(av, ti, ancho, alto) { // barra de avance con la marca del tiempo transcurrido
+  const dc = new DrawContext(); dc.size = new Size(ancho, alto); dc.opaque = false; dc.respectScreenScale = true;
+  const r = alto / 2, fondoP = new Path(); fondoP.addRoundedRect(new Rect(0, 0, ancho, alto), r, r);
+  dc.addPath(fondoP); dc.setFillColor(new Color('#FFFFFF', 0.18)); dc.fillPath();
+  const w = Math.max(alto, Math.min(1, av || 0) * ancho), p = new Path(); p.addRoundedRect(new Rect(0, 0, w, alto), r, r);
+  dc.addPath(p); dc.setFillColor(av < (ti || 0) - 0.1 ? ROJO : NARANJA); dc.fillPath();
+  if (ti) { dc.setFillColor(Color.white()); dc.fillRect(new Rect(Math.min(ancho - 2, ti * ancho), 0, 2, alto)); }
+  return dc.getImage();
+}
+const pctTxt = n => Math.round((n || 0) * 100) + ' %';
+function seccion(w, emoji, nombre, n, color) {
+  const s = w.addStack(); s.centerAlignContent();
+  s.backgroundColor = new Color('#FFFFFF', 0.07); s.cornerRadius = 6; s.setPadding(3, 7, 3, 7);
+  texto(s, emoji + '  ' + nombre.toUpperCase(), Font.heavySystemFont(10), color);
+  s.addSpacer();
+  texto(s, String(n), Font.boldRoundedSystemFont(11), color);
+  w.addSpacer(5);
+}
+function filaFin(w, x, compacta) {
+  const f = w.addStack(); f.centerAlignContent(); f.backgroundColor = FILA; f.cornerRadius = 10; f.setPadding(compacta ? 5 : 6, 9, compacta ? 5 : 6, 9);
+  const atras = x.urg === 0;
+  icono(f, x.tipo === 'contrato' ? 'building.2.fill' : atras && x.tipo === 'tarea' ? 'exclamationmark.circle.fill' : ICONO[x.tipo], 14, x.tipo === 'contrato' ? TENUE : atras ? ROJO : COLOR_TIPO[x.tipo]);
+  f.addSpacer(8);
+  const col = f.addStack(); col.layoutVertically();
+  texto(col, x.txt, Font.semiboldSystemFont(13), x.tipo === 'contrato' ? SUAVE : BLANCO, 1);
+  texto(col, (x.tipo === 'tarea' || x.tipo === 'anticipo' || x.tipo === 'recordatorio' ? '🏗️ ' : '') + x.sub, Font.systemFont(10), SUAVE, 1);
+  f.addSpacer(6);
+  if (x.fecha) {
+    const esHoy = x.urg === 1;
+    chip(f, esHoy ? (x.hora || 'Hoy') : corta(x.fecha), atras ? ROJO : esHoy ? VERDE : new Color('#FFFFFF', 0.14), atras ? BLANCO : esHoy ? VERDE_OSC : SUAVE, x.tipo === 'recordatorio' ? 'bell' : 'calendar');
+  } else if (x.tipo === 'cliente') chip(f, x.dias + ' d', atras ? ROJO : new Color('#FFFFFF', 0.14), atras ? BLANCO : SUAVE, 'clock');
+  w.addSpacer(compacta ? 4 : 5);
+}
+function filaObra(w, ob, conPend) {
+  const o = ob.o, f = w.addStack(); f.layoutVertically(); f.backgroundColor = new Color('#EF9F27', 0.16); f.cornerRadius = 10; f.setPadding(6, 9, 6, 9);
+  f.borderColor = new Color('#EF9F27', 0.55); f.borderWidth = 1;
+  const a = f.addStack(); a.centerAlignContent();
+  icono(a, 'hammer.fill', 12, NARANJA); a.addSpacer(6);
+  texto(a, o.nombre, Font.semiboldSystemFont(13), BLANCO, 1); a.addSpacer(6);
+  if (o.atrasada) chip(a, 'Atrasada', ROJO, BLANCO); else chip(a, 'Al día', new Color('#FFFFFF', 0.16), SUAVE);
+  f.addSpacer(4);
+  const b = f.addStack(); b.centerAlignContent();
+  const img = b.addImage(barra(o.avance, o.tiempo, 150, 6)); img.imageSize = new Size(150, 6); b.addSpacer(7);
+  texto(b, pctTxt(o.avance) + (o.plazo ? ' · día ' + o.dia + '/' + o.plazo : ''), Font.mediumSystemFont(10), SUAVE, 1);
+  if (conPend && ob.pend[0]) {
+    f.addSpacer(3); const p = f.addStack(); p.centerAlignContent();
+    const x = ob.pend[0]; icono(p, ICONO[x.tipo], 10, x.urg <= 1 ? ROJO : NARANJA); p.addSpacer(5);
+    texto(p, x.txt + (ob.n > 1 ? '  +' + (ob.n - 1) : ''), Font.systemFont(11), BLANCO, 1);
+  }
+  w.addSpacer(5);
+}
+
 async function widget() {
   const w = new ListWidget(); fondo(w);
   w.url = 'scriptable:///run/' + encodeURIComponent(Script.name());
@@ -151,74 +227,82 @@ async function widget() {
     texto(w, 'Toca para revisar la conexión', Font.systemFont(11), SUAVE); return w;
   }
   await programarAvisos(datos.items);
-  const { pend, contratos, venc } = armar(datos.items);
+  const { pend, contratos, venc, obras, pendO, total } = armar(datos.items);
+  const hayObras = obras.length > 0;
 
   if (fam === 'accessoryRectangular') {
-    const h = w.addStack(); h.centerAlignContent(); icono(h, 'hammer.fill', 12, BLANCO); h.addSpacer(4);
-    texto(h, pend.length ? plural(pend.length, 'pendiente', 'pendientes') : 'Todo al día', Font.boldSystemFont(13), BLANCO);
-    pend.slice(0, 2).forEach(x => texto(w, EMOJI[x.tipo] + ' ' + x.txt, Font.systemFont(12), BLANCO, 1));
+    const h = w.addStack(); h.centerAlignContent(); icono(h, 'checklist', 12, BLANCO); h.addSpacer(4);
+    texto(h, total ? plural(total, 'pendiente', 'pendientes') : 'Todo al día', Font.boldSystemFont(13), BLANCO);
+    texto(w, '💼 ' + pend.length + (hayObras ? '   🦺 ' + pendO.length : ''), Font.systemFont(12), BLANCO, 1);
+    const x = pendO.find(y => y.urg <= 1) || pend[0] || pendO[0]; if (x) texto(w, x.txt, Font.systemFont(12), BLANCO, 1);
     return w;
   }
   if (fam === 'accessoryCircular') {
     const c = w.addStack(); c.layoutVertically(); c.centerAlignContent();
-    icono(c, 'hammer.fill', 14, BLANCO); texto(c, String(pend.length), Font.boldRoundedSystemFont(20), BLANCO); return w;
+    icono(c, 'checklist', 14, BLANCO); texto(c, String(total), Font.boldRoundedSystemFont(20), BLANCO); return w;
   }
 
   if (fam === 'small') {
-    w.setPadding(14, 14, 12, 14);
-    const top = w.addStack(); top.centerAlignContent(); sello(top, 26); top.addSpacer();
-    if (venc) chip(top, plural(venc, 'atrasado', 'atrasados'), ROJO, BLANCO);
-    w.addSpacer(6);
-    texto(w, String(pend.length), Font.boldRoundedSystemFont(34), pend.length ? BLANCO : VERDE);
-    texto(w, pend.length ? 'pendientes · ' + plural(contratos.length, 'contrato', 'contratos') : 'Todo al día ✓', Font.mediumSystemFont(11), SUAVE, 1);
+    w.setPadding(13, 14, 12, 14);
+    const top = w.addStack(); top.centerAlignContent(); sello(top, 24); top.addSpacer(); if (venc) chip(top, String(venc) + ' ⚠︎', ROJO, BLANCO);
+    w.addSpacer(8);
+    const bloque = (emoji, nombre, n, color) => { const r = w.addStack(); r.centerAlignContent(); texto(r, emoji, Font.systemFont(15), BLANCO); r.addSpacer(6);
+      texto(r, String(n), Font.boldRoundedSystemFont(24), n ? BLANCO : VERDE); r.addSpacer(5); texto(r, nombre, Font.semiboldSystemFont(11), color); w.addSpacer(2); };
+    bloque('💼', 'Finanzas', pend.length, VERDE);
+    if (hayObras) bloque('🦺', 'Obras', pendO.length, NARANJA);
     w.addSpacer();
-    if (pend[0]) { const f = w.addStack(); f.centerAlignContent(); icono(f, ICONO[pend[0].tipo], 10, pend[0].urg === 0 ? ROJO : COLOR_TIPO[pend[0].tipo]); f.addSpacer(5); texto(f, pend[0].txt, Font.semiboldSystemFont(12), BLANCO, 1); }
+    const x = pendO.find(y => y.urg <= 1) || pend[0] || pendO[0];
+    if (x) texto(w, x.txt, Font.semiboldSystemFont(11), SUAVE, 1); else texto(w, 'Todo al día ✓', Font.semiboldSystemFont(11), VERDE);
     return w;
   }
 
-  // mediano y grande
-  w.setPadding(14, 14, 12, 14);
-  const cab = w.addStack(); cab.centerAlignContent(); sello(cab, 30); cab.addSpacer(9);
+  // Encabezado (mediano y grande)
+  w.setPadding(13, 14, 11, 14);
+  const cab = w.addStack(); cab.centerAlignContent(); sello(cab, fam === 'medium' ? 26 : 30); cab.addSpacer(9);
   const tt = cab.addStack(); tt.layoutVertically();
-  texto(tt, 'Mis pendientes', Font.boldSystemFont(15), BLANCO);
-  texto(tt, diaTxt() + ' · ' + plural(contratos.length, 'contrato', 'contratos') + (venc ? ' · ' + plural(venc, 'atrasado', 'atrasados') : ''), Font.mediumSystemFont(11), venc ? ROJO : SUAVE, 1);
+  texto(tt, 'Mis pendientes', Font.boldSystemFont(fam === 'medium' ? 14 : 15), BLANCO);
+  texto(tt, diaTxt() + (venc ? ' · ' + plural(venc, 'atrasado', 'atrasados') : ''), Font.mediumSystemFont(11), venc ? ROJO : SUAVE, 1);
   cab.addSpacer();
-  const n = cab.addStack(); n.size = new Size(34, 34); n.cornerRadius = 17; n.backgroundColor = pend.length ? new Color('#FFFFFF', 0.16) : VERDE; n.centerAlignContent();
-  texto(n, pend.length ? String(pend.length) : '✓', Font.boldRoundedSystemFont(16), pend.length ? BLANCO : VERDE_OSC);
-  w.addSpacer(10);
+  const n = cab.addStack(); n.size = new Size(32, 32); n.cornerRadius = 16; n.backgroundColor = total ? new Color('#FFFFFF', 0.16) : VERDE; n.centerAlignContent();
+  texto(n, total ? String(total) : '✓', Font.boldRoundedSystemFont(15), total ? BLANCO : VERDE_OSC);
+  w.addSpacer(fam === 'medium' ? 8 : 10);
 
-  // Si sobra espacio, se muestran también los contratos activos sin pendientes
-  const max = fam === 'medium' ? 3 : 7;
-  const conPend = new Set(pend.filter(x => x.p).map(x => x.p.id));
-  const filas = pend.slice(0, max).concat(pend.length < max ? contratos.filter(p => !conPend.has(p.id)).slice(0, max - pend.length).map(p => ({ tipo: 'contrato', p, txt: p.nombre, sub: p.estado + ' · sin pendientes', urg: 4 })) : []);
-  if (!filas.length) {
-    w.addSpacer();
-    const e = w.addStack(); e.centerAlignContent(); e.addSpacer(); icono(e, 'checkmark.seal.fill', 26, VERDE); e.addSpacer(8);
-    const et = e.addStack(); et.layoutVertically(); texto(et, 'Todo al día', Font.boldSystemFont(15), BLANCO); texto(et, 'No tienes pendientes', Font.systemFont(11), SUAVE); e.addSpacer();
-    w.addSpacer();
+  if (fam === 'medium') {
+    // Dos columnas: Finanzas | Obras
+    const cols = w.addStack(); cols.topAlignContent();
+    const col = (titulo, emoji, color, lista, vacio) => {
+      const c = cols.addStack(); c.layoutVertically(); c.size = new Size(hayObras ? 146 : 300, 0);
+      const t = c.addStack(); t.centerAlignContent(); texto(t, emoji + ' ' + titulo.toUpperCase(), Font.heavySystemFont(10), color); t.addSpacer(); texto(t, String(lista.length), Font.boldRoundedSystemFont(11), color);
+      c.addSpacer(5);
+      if (!lista.length) texto(c, vacio, Font.systemFont(11), SUAVE, 1);
+      lista.slice(0, 3).forEach(x => { const r = c.addStack(); r.centerAlignContent(); icono(r, ICONO[x.tipo] || 'circle', 10, x.urg === 0 ? ROJO : color); r.addSpacer(5); texto(r, x.txt, Font.mediumSystemFont(11), BLANCO, 1); c.addSpacer(4); });
+    };
+    col('Finanzas', '💼', VERDE, pend, 'Todo al día ✓');
+    if (hayObras) {
+      cols.addSpacer(8); const div = cols.addStack(); div.size = new Size(1, 70); div.backgroundColor = new Color('#FFFFFF', 0.2); cols.addSpacer(8);
+      col('Obras', '🦺', NARANJA, pendO.length ? pendO : [], obras.length + ' obras al día ✓');
+    }
+  } else {
+    // Grande: sección Finanzas y sección Obras, separadas
+    const maxF = hayObras ? 2 : 7, maxO = hayObras ? (pend.length ? 2 : 3) : 0;
+    seccion(w, '💼', 'Finanzas', pend.length, VERDE);
+    const conPend = new Set(pend.filter(x => x.p).map(x => x.p.id));
+    const filasF = pend.slice(0, maxF).concat(!hayObras && pend.length < maxF ? contratos.filter(p => !conPend.has(p.id)).slice(0, maxF - pend.length).map(p => ({ tipo: 'contrato', p, txt: p.nombre, sub: p.estado + ' · sin pendientes', urg: 4 })) : []);
+    if (!filasF.length) { texto(w, '   Todo al día ✓', Font.mediumSystemFont(12), VERDE); w.addSpacer(6); }
+    filasF.forEach(x => filaFin(w, x, hayObras));
+    if (hayObras) {
+      w.addSpacer(4);
+      seccion(w, '🦺', 'Obras', pendO.length, NARANJA);
+      obras.slice(0, maxO).forEach(ob => filaObra(w, ob, true));
+    }
   }
-  filas.forEach(x => {
-    const f = w.addStack(); f.centerAlignContent(); f.backgroundColor = FILA; f.cornerRadius = 10; f.setPadding(fam === 'medium' ? 5 : 6, 9, fam === 'medium' ? 5 : 6, 9);
-    const atras = x.urg === 0;
-    icono(f, x.tipo === 'contrato' ? 'building.2.fill' : atras && x.tipo === 'tarea' ? 'exclamationmark.circle.fill' : ICONO[x.tipo], 14, x.tipo === 'contrato' ? TENUE : atras ? ROJO : COLOR_TIPO[x.tipo]);
-    f.addSpacer(8);
-    const col = f.addStack(); col.layoutVertically();
-    texto(col, x.txt, Font.semiboldSystemFont(13), x.tipo === 'contrato' ? SUAVE : BLANCO, 1);
-    texto(col, (x.tipo === 'contrato' ? '' : x.tipo === 'cliente' ? '' : '🏗️ ') + x.sub, Font.systemFont(10), SUAVE, 1);
-    f.addSpacer(6);
-    if (x.fecha) {
-      const esHoy = x.urg === 1;
-      chip(f, esHoy ? (x.hora || 'Hoy') : corta(x.fecha), atras ? ROJO : esHoy ? VERDE : new Color('#FFFFFF', 0.14), atras ? BLANCO : esHoy ? VERDE_OSC : SUAVE, x.tipo === 'recordatorio' ? 'bell' : 'calendar');
-    } else if (x.tipo === 'cliente') chip(f, x.dias + ' d', atras ? ROJO : new Color('#FFFFFF', 0.14), atras ? BLANCO : SUAVE, 'clock');
-    w.addSpacer(fam === 'medium' ? 4 : 5);
-  });
   w.addSpacer();
   const pie = w.addStack(); pie.centerAlignContent();
-  if (pend.length > max) texto(pie, '+' + plural(pend.length - max, 'pendiente más', 'pendientes más'), Font.semiboldSystemFont(10), VERDE);
+  const resto = fam === 'large' ? Math.max(0, pend.length - (hayObras ? 2 : 7)) + Math.max(0, obras.length - (hayObras ? (pend.length ? 2 : 3) : 0)) : 0;
+  if (resto) texto(pie, '+' + resto + ' más · toca para ver todo', Font.semiboldSystemFont(10), VERDE);
   pie.addSpacer();
   const hh = new Date(); texto(pie, (datos.enLinea ? 'Actualizado ' : 'Sin conexión · ') + pad(hh.getHours()) + ':' + pad(hh.getMinutes()), Font.systemFont(9), TENUE);
   pie.addSpacer(8);
-  // Botón Actualizar (en iOS, tocarlo abre Scriptable un momento y trae los datos nuevos)
   const bt = pie.addStack(); bt.centerAlignContent(); bt.cornerRadius = 9; bt.setPadding(3, 8, 3, 8); bt.backgroundColor = new Color('#FFFFFF', 0.16);
   bt.url = 'scriptable:///run/' + encodeURIComponent(Script.name()) + '?actualizar=1';
   icono(bt, datos.enLinea ? 'arrow.clockwise' : 'wifi.slash', 10, VERDE); bt.addSpacer(4); texto(bt, 'Actualizar', Font.boldSystemFont(10), BLANCO);
@@ -278,15 +362,22 @@ async function lista() {
     };
     tabla.addRow(r);
   }
+  async function abrirObra(o, ruta, x) {
+    const a = new Alert(); a.title = (x ? EMOJI[x.tipo] + ' ' + x.txt : '🏗️ ' + o.nombre);
+    a.message = o.nombre + '\n' + pctTxt(o.avance) + ' ejecutado' + (o.plazo ? ' · día ' + o.dia + ' de ' + o.plazo : '') + (o.porPagar ? '\nPor pagar: ' + plata(o.porPagar) : '') +
+      '\n\nEsto se resuelve en la app Control de Obras (ícono Obras de tu pantalla de inicio).';
+    a.addAction('Abrir en Safari'); a.addCancelAction('OK');
+    if (await a.present() === 0) Safari.open(APP_OBRAS + '#/obra/' + o.obraId + '/' + (ruta || 'resumen'));
+  }
   function titulo(txt, sub) {
     const s = new UITableRow(); s.height = 44; s.backgroundColor = Color.dynamic(new Color('#E6EEF9'), new Color('#22335A'));
     const t = s.addText(txt, sub || null); t.titleFont = Font.boldSystemFont(14); t.subtitleFont = Font.systemFont(11); t.titleColor = Color.dynamic(AZUL, new Color('#C9D8F2')); tabla.addRow(s); return s;
   }
   function pintar() {
     tabla.removeAllRows();
-    const { pend, hechas, contratos } = armar(items);
+    const { pend, hechas, contratos, obras, pendO } = armar(items);
     const h = new UITableRow(); h.height = 78; h.backgroundColor = AZUL;
-    const ht = h.addText('🔨  Mis pendientes', pend.length ? plural(pend.length, 'pendiente', 'pendientes') + ' · toca uno para marcarlo' : 'Todo al día ✓');
+    const ht = h.addText('💼  Finanzas', pend.length ? plural(pend.length, 'pendiente', 'pendientes') + ' · toca uno para marcarlo' : 'Todo al día ✓');
     ht.titleFont = Font.boldSystemFont(20); ht.titleColor = Color.white(); ht.subtitleColor = new Color('#B5D4F4'); ht.subtitleFont = Font.systemFont(13);
     tabla.addRow(h);
     const grupos = [['⏰  Atrasado y para hoy', pend.filter(x => x.urg <= 1)], ['📅  Próximos', pend.filter(x => x.urg === 2)], ['📋  Sin fecha', pend.filter(x => x.urg === 3)]];
@@ -301,6 +392,29 @@ async function lista() {
         t.titleFont = Font.semiboldSystemFont(15); t.subtitleFont = Font.systemFont(11);
         const m = r.addText('➕'); m.widthWeight = 15; m.rightAligned();
         r.onSelect = () => { nuevaTarea(p); }; tabla.addRow(r);
+      });
+    }
+    // ----- Obras: sección aparte, en naranja -----
+    if (obras.length) {
+      const sep = new UITableRow(); sep.height = 18; tabla.addRow(sep);
+      const ho = new UITableRow(); ho.height = 78; ho.backgroundColor = NARANJA;
+      const hot = ho.addText('🦺  Obras', plural(obras.length, 'obra', 'obras') + ' · ' + (pendO.length ? plural(pendO.length, 'pendiente', 'pendientes') : 'todo al día ✓'));
+      hot.titleFont = Font.boldSystemFont(20); hot.titleColor = NARANJA_OSC; hot.subtitleColor = new Color('#633806'); hot.subtitleFont = Font.systemFont(13);
+      tabla.addRow(ho);
+      obras.forEach(ob => {
+        const o = ob.o, r = new UITableRow(); r.height = 62; r.dismissOnSelect = false; r.backgroundColor = Color.dynamic(new Color('#FAEEDA'), new Color('#412402'));
+        const t = r.addText('🏗️  ' + o.nombre, pctTxt(o.avance) + ' ejecutado' + (o.plazo ? ' · día ' + o.dia + ' de ' + o.plazo + ' (' + pctTxt(o.tiempo) + ' del plazo)' : '') + (o.atrasada ? ' · ⚠️ atrasada' : ''));
+        t.titleFont = Font.boldSystemFont(15); t.subtitleFont = Font.systemFont(12); t.titleColor = Color.dynamic(new Color('#633806'), new Color('#FAC775'));
+        if (o.atrasada) t.subtitleColor = ROJO;
+        r.onSelect = () => abrirObra(o, ''); tabla.addRow(r);
+        if (!ob.pend.length) { const v = new UITableRow(); v.height = 40; const vt = v.addText('Sin pendientes en esta obra ✓'); vt.titleFont = Font.systemFont(13); vt.titleColor = Color.gray(); tabla.addRow(v); }
+        ob.pend.forEach(x => {
+          const q = new UITableRow(); q.height = 54; q.dismissOnSelect = false;
+          const i = q.addText(EMOJI[x.tipo]); i.widthWeight = 12; i.centerAligned();
+          const tx = q.addText(x.txt, x.tipo === 'pago' ? 'Saldo de la obligación · ' + x.sub : x.tipo === 'bitacora' ? 'Todavía no hay registro de hoy' : 'Almacén de obra');
+          tx.widthWeight = 88; tx.titleFont = Font.semiboldSystemFont(15); tx.subtitleFont = Font.systemFont(12); if (x.urg <= 1) tx.subtitleColor = ROJO;
+          q.onSelect = () => abrirObra(o, x.ruta, x); tabla.addRow(q);
+        });
       });
     }
     tabla.reload();
