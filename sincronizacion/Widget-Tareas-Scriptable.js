@@ -45,53 +45,102 @@ function armar(items) {
 }
 
 // ---------- Widget ----------
+const BLANCO = Color.white(), SUAVE = new Color('#FFFFFF', 0.72), TENUE = new Color('#FFFFFF', 0.5);
+const VERDE_OSC = new Color('#173404'), FILA = new Color('#FFFFFF', 0.1);
+function icono(st, nombre, tam, color) {
+  const s = SFSymbol.named(nombre) || SFSymbol.named('circle');
+  s.applyFont(Font.semiboldSystemFont(tam));
+  const i = st.addImage(s.image); i.imageSize = new Size(tam, tam); i.tintColor = color; return i;
+}
+function texto(st, t, font, color, lineas) { const x = st.addText(t); x.font = font; x.textColor = color; if (lineas) x.lineLimit = lineas; return x; }
+function fondo(w) {
+  const g = new LinearGradient(); g.colors = [new Color('#2B4C85'), new Color('#1F3864'), new Color('#16233B')]; g.locations = [0, 0.45, 1];
+  g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;
+}
+function sello(st, tam) { // cuadrito verde con el ícono, como el de la app
+  const c = st.addStack(); c.size = new Size(tam, tam); c.cornerRadius = tam * 0.28; c.backgroundColor = VERDE; c.centerAlignContent();
+  icono(c, 'hammer.fill', tam * 0.55, VERDE_OSC);
+}
+function diaTxt() { const d = new Date(); const s = d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'short' }); return s.charAt(0).toUpperCase() + s.slice(1); }
+
 async function widget() {
-  const w = new ListWidget();
-  w.backgroundColor = Color.dynamic(new Color('#FFFFFF'), new Color('#141E33'));
-  w.setPadding(12, 14, 12, 14);
+  const w = new ListWidget(); fondo(w);
   w.url = 'scriptable:///run/' + encodeURIComponent(Script.name());
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
-  const txt = Color.dynamic(new Color('#16233B'), new Color('#E7ECF5'));
-  const gris = Color.dynamic(new Color('#6B778C'), new Color('#9AA6BD'));
+  const fam = config.widgetFamily || 'large';
   let datos;
   try { datos = await bajar(); } catch (e) {
-    const t = w.addText('No pude leer tus tareas. Abre el widget para revisar el enlace.'); t.font = Font.systemFont(12); t.textColor = gris; return w;
+    w.setPadding(14, 14, 14, 14); const f = w.addStack(); f.centerAlignContent(); icono(f, 'wifi.exclamationmark', 18, ROJO); f.addSpacer(6);
+    texto(f, 'No pude leer tus tareas', Font.semiboldSystemFont(13), BLANCO); w.addSpacer(4);
+    texto(w, 'Toca para revisar la conexión', Font.systemFont(11), SUAVE); return w;
   }
-  const { pend } = armar(datos.items);
-  const fam = config.widgetFamily || 'large';
-  const max = { small: 3, medium: 4, large: 11, extraLarge: 11, accessoryRectangular: 2 }[fam] || 4;
+  const { pend } = armar(datos.items), venc = pend.filter(x => x.t.fecha && x.t.fecha < hoy()).length;
 
   if (fam === 'accessoryRectangular') {
-    const h = w.addText(pend.length ? pend.length + ' pendientes' : 'Todo al día ✓'); h.font = Font.boldSystemFont(13);
-    pend.slice(0, 2).forEach(x => { const l = w.addText('○ ' + x.t.txt); l.font = Font.systemFont(12); l.lineLimit = 1; });
+    const h = w.addStack(); h.centerAlignContent(); icono(h, 'hammer.fill', 12, Color.white()); h.addSpacer(4);
+    texto(h, pend.length ? pend.length + ' pendientes' : 'Todo al día', Font.boldSystemFont(13), Color.white());
+    pend.slice(0, 2).forEach(x => texto(w, '○ ' + x.t.txt, Font.systemFont(12), Color.white(), 1));
+    return w;
+  }
+  if (fam === 'accessoryCircular') {
+    const c = w.addStack(); c.layoutVertically(); c.centerAlignContent();
+    icono(c, 'hammer.fill', 14, Color.white()); texto(c, String(pend.length), Font.boldRoundedSystemFont(20), Color.white()); return w;
+  }
+
+  if (fam === 'small') {
+    w.setPadding(14, 14, 12, 14);
+    const top = w.addStack(); top.centerAlignContent(); sello(top, 26); top.addSpacer();
+    if (venc) { const v = top.addStack(); v.backgroundColor = ROJO; v.cornerRadius = 8; v.setPadding(2, 6, 2, 6); texto(v, venc + ' vencida' + (venc > 1 ? 's' : ''), Font.boldSystemFont(10), BLANCO); }
+    w.addSpacer(6);
+    texto(w, String(pend.length), Font.boldRoundedSystemFont(34), pend.length ? BLANCO : VERDE);
+    texto(w, pend.length === 1 ? 'tarea pendiente' : pend.length ? 'tareas pendientes' : 'Todo al día ✓', Font.mediumSystemFont(12), SUAVE);
+    w.addSpacer();
+    if (pend[0]) { const f = w.addStack(); f.centerAlignContent(); icono(f, 'circle', 10, VERDE); f.addSpacer(5); texto(f, pend[0].t.txt, Font.semiboldSystemFont(12), BLANCO, 1); }
     return w;
   }
 
-  const cab = w.addStack(); cab.centerAlignContent();
-  const ti = cab.addText('Pendientes'); ti.font = Font.boldSystemFont(fam === 'small' ? 14 : 16); ti.textColor = txt;
+  // mediano y grande
+  w.setPadding(14, 14, 12, 14);
+  const cab = w.addStack(); cab.centerAlignContent(); sello(cab, 30); cab.addSpacer(9);
+  const tt = cab.addStack(); tt.layoutVertically();
+  texto(tt, 'Pendientes de obra', Font.boldSystemFont(15), BLANCO);
+  texto(tt, diaTxt() + (venc ? ' · ' + venc + ' vencida' + (venc > 1 ? 's' : '') : ''), Font.mediumSystemFont(11), venc ? ROJO : SUAVE);
   cab.addSpacer();
-  const n = cab.addText(String(pend.length)); n.font = Font.boldSystemFont(14); n.textColor = pend.length ? AZUL : VERDE;
-  w.addSpacer(6);
+  const n = cab.addStack(); n.size = new Size(34, 34); n.cornerRadius = 17; n.backgroundColor = pend.length ? new Color('#FFFFFF', 0.16) : VERDE; n.centerAlignContent();
+  texto(n, pend.length ? String(pend.length) : '✓', Font.boldRoundedSystemFont(16), pend.length ? BLANCO : VERDE_OSC);
+  w.addSpacer(10);
 
   if (!pend.length) {
-    const t = w.addText('Todo al día ✓'); t.font = Font.mediumSystemFont(14); t.textColor = VERDE;
+    w.addSpacer();
+    const e = w.addStack(); e.centerAlignContent(); e.addSpacer(); icono(e, 'checkmark.seal.fill', 26, VERDE); e.addSpacer(8);
+    const et = e.addStack(); et.layoutVertically(); texto(et, 'Todo al día', Font.boldSystemFont(15), BLANCO); texto(et, 'No hay tareas pendientes', Font.systemFont(11), SUAVE); e.addSpacer();
+    w.addSpacer();
   }
+  const max = fam === 'medium' ? 3 : 7;
   pend.slice(0, max).forEach(x => {
-    const fila = w.addStack(); fila.layoutHorizontally(); fila.spacing = 6;
-    const c = fila.addText('○'); c.font = Font.systemFont(13); c.textColor = AZUL;
-    const col = fila.addStack(); col.layoutVertically();
-    const t = col.addText(x.t.txt); t.font = Font.mediumSystemFont(13); t.textColor = txt; t.lineLimit = 1;
-    if (fam !== 'small') { const s = col.addText(x.p.nombre); s.font = Font.systemFont(11); s.textColor = gris; s.lineLimit = 1; }
-    if (x.t.fecha && fam !== 'small') {
-      fila.addSpacer();
-      const f = fila.addText(x.t.fecha === hoy() ? 'Hoy' : corta(x.t.fecha)); f.font = Font.boldSystemFont(11);
-      f.textColor = x.t.fecha <= hoy() ? ROJO : gris;
+    const vence = x.t.fecha && x.t.fecha < hoy(), esHoy = x.t.fecha === hoy();
+    const f = w.addStack(); f.centerAlignContent(); f.backgroundColor = FILA; f.cornerRadius = 10; f.setPadding(fam === 'medium' ? 5 : 7, 9, fam === 'medium' ? 5 : 7, 9);
+    icono(f, vence ? 'exclamationmark.circle.fill' : 'circle', 15, vence ? ROJO : VERDE); f.addSpacer(8);
+    const col = f.addStack(); col.layoutVertically();
+    texto(col, x.t.txt, Font.semiboldSystemFont(13), BLANCO, 1);
+    const sub = col.addStack(); sub.centerAlignContent(); icono(sub, 'building.2.fill', 9, TENUE); sub.addSpacer(4);
+    texto(sub, x.p.nombre, Font.systemFont(10), SUAVE, 1);
+    f.addSpacer(6);
+    if (x.t.fecha) {
+      const ch = f.addStack(); ch.centerAlignContent(); ch.cornerRadius = 7; ch.setPadding(2, 6, 2, 6);
+      ch.backgroundColor = vence ? ROJO : esHoy ? VERDE : new Color('#FFFFFF', 0.14);
+      const col2 = vence || esHoy ? (vence ? BLANCO : VERDE_OSC) : SUAVE;
+      icono(ch, 'calendar', 9, col2); ch.addSpacer(3);
+      texto(ch, esHoy ? 'Hoy' : corta(x.t.fecha), Font.boldSystemFont(10), col2);
     }
-    w.addSpacer(fam === 'small' ? 3 : 5);
+    w.addSpacer(fam === 'medium' ? 4 : 6);
   });
-  if (pend.length > max) { const m = w.addText('y ' + (pend.length - max) + ' más…'); m.font = Font.systemFont(11); m.textColor = gris; }
   w.addSpacer();
-  if (!datos.enLinea) { const o = w.addText('Sin conexión · última copia'); o.font = Font.systemFont(9); o.textColor = gris; }
+  const pie = w.addStack(); pie.centerAlignContent();
+  if (pend.length > max) texto(pie, '+' + (pend.length - max) + ' más', Font.semiboldSystemFont(10), VERDE);
+  pie.addSpacer();
+  icono(pie, datos.enLinea ? 'arrow.triangle.2.circlepath' : 'wifi.slash', 9, TENUE); pie.addSpacer(3);
+  const hh = new Date(); texto(pie, (datos.enLinea ? '' : 'Sin conexión · ') + pad(hh.getHours()) + ':' + pad(hh.getMinutes()), Font.systemFont(9), TENUE);
   return w;
 }
 
@@ -119,24 +168,36 @@ async function lista() {
     pintar();
   }
   function fila(x) {
-    const r = new UITableRow(); r.height = 58; r.dismissOnSelect = false;
-    const c = r.addText(x.t.hecha ? '✅' : '⬜️'); c.widthWeight = 12;
-    const t = r.addText(x.t.txt, x.p.nombre + (x.t.fecha && !x.t.hecha ? ' · ' + (x.t.fecha === hoy() ? 'hoy' : corta(x.t.fecha)) : ''));
-    t.widthWeight = 88; t.titleFont = Font.mediumSystemFont(16); t.subtitleFont = Font.systemFont(12);
+    const r = new UITableRow(); r.height = 60; r.dismissOnSelect = false;
+    const vence = !x.t.hecha && x.t.fecha && x.t.fecha < hoy();
+    const c = r.addText(x.t.hecha ? '✅' : vence ? '🔴' : '⭕️'); c.widthWeight = 12; c.centerAligned();
+    const det = x.t.hecha ? 'Hecha hoy · toca para deshacer' : x.t.fecha ? '📅 ' + (x.t.fecha === hoy() ? 'Hoy' : corta(x.t.fecha)) + (vence ? ' · vencida' : '') : 'Sin fecha';
+    const t = r.addText(x.t.txt, det);
+    t.widthWeight = 88; t.titleFont = Font.semiboldSystemFont(16); t.subtitleFont = Font.systemFont(12);
     if (x.t.hecha) t.titleColor = Color.gray();
-    if (!x.t.hecha && x.t.fecha && x.t.fecha <= hoy()) t.subtitleColor = ROJO;
+    if (vence) t.subtitleColor = ROJO;
     r.onSelect = () => { cambiar(x.t).catch(e => avisar(e)); };
     tabla.addRow(r);
+  }
+  function grupo(p, n) {
+    const g = new UITableRow(); g.height = 46; g.backgroundColor = Color.dynamic(new Color('#E6EEF9'), new Color('#22335A'));
+    const t = g.addText('🏗️  ' + p.nombre, (p.empresa || '') + (p.estado ? ' · ' + p.estado : '') + ' · ' + n + (n === 1 ? ' pendiente' : ' pendientes'));
+    t.titleFont = Font.boldSystemFont(14); t.subtitleFont = Font.systemFont(11);
+    t.titleColor = Color.dynamic(AZUL, new Color('#C9D8F2')); tabla.addRow(g);
   }
   function pintar() {
     tabla.removeAllRows();
     const { contratos, pend, hechasHoy } = armar(items);
-    const h = new UITableRow(); h.isHeader = true; h.addText('Pendientes (' + pend.length + ')', 'Toca una tarea para marcarla'); h.height = 60; tabla.addRow(h);
-    if (!pend.length) { const v = new UITableRow(); v.addText('Todo al día ✓'); tabla.addRow(v); }
-    pend.forEach(fila);
-    if (hechasHoy.length) { const s = new UITableRow(); s.isHeader = true; s.addText('Hechas hoy'); tabla.addRow(s); hechasHoy.forEach(fila); }
-    const add = new UITableRow(); add.height = 54; add.dismissOnSelect = false;
-    const at = add.addText('＋ Agregar tarea'); at.titleColor = AZUL; at.titleFont = Font.boldSystemFont(16);
+    const h = new UITableRow(); h.height = 78; h.backgroundColor = AZUL;
+    const ht = h.addText('🔨  Pendientes de obra', pend.length ? pend.length + (pend.length === 1 ? ' tarea' : ' tareas') + ' · toca una para marcarla' : 'Todo al día ✓');
+    ht.titleFont = Font.boldSystemFont(20); ht.titleColor = Color.white(); ht.subtitleColor = new Color('#B5D4F4'); ht.subtitleFont = Font.systemFont(13);
+    tabla.addRow(h);
+    if (!pend.length) { const v = new UITableRow(); v.height = 70; const vt = v.addText('🎉  No tienes tareas pendientes'); vt.titleFont = Font.mediumSystemFont(16); tabla.addRow(v); }
+    const porC = new Map(); pend.forEach(x => { if (!porC.has(x.p.id)) porC.set(x.p.id, []); porC.get(x.p.id).push(x); });
+    porC.forEach(l => { grupo(l[0].p, l.length); l.forEach(fila); });
+    if (hechasHoy.length) { const s = new UITableRow(); s.height = 40; const st = s.addText('✅  Hechas hoy'); st.titleFont = Font.boldSystemFont(14); st.titleColor = Color.gray(); tabla.addRow(s); hechasHoy.forEach(fila); }
+    const add = new UITableRow(); add.height = 56; add.dismissOnSelect = false;
+    const at = add.addText('➕  Agregar tarea'); at.titleColor = Color.dynamic(AZUL, new Color('#97C459')); at.titleFont = Font.boldSystemFont(16);
     add.onSelect = () => { agregar(contratos).catch(e => avisar(e)); };
     tabla.addRow(add);
     tabla.reload();
