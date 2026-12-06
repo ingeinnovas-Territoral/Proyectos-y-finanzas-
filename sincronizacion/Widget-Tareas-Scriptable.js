@@ -147,13 +147,19 @@ async function widget() {
 // ---------- Lista para marcar (se abre al tocar el widget) ----------
 async function lista() {
   const tabla = new UITable(); tabla.showSeparators = true;
-  let items = (await bajar()).items;
-
-  async function cambiar(t) {
+  // Abre al instante con la última copia guardada y se pone al día en segundo plano
+  let items = fm.fileExists(CACHE) ? JSON.parse(fm.readString(CACHE)) : (await bajar()).items;
+  let enviando = 0, cola = Promise.resolve();
+  const guardaCache = () => fm.writeString(CACHE, JSON.stringify(items));
+  function mezclar(srv) { Object.entries(srv || {}).forEach(([id, v]) => { const l = items[id]; if (!l || (v._t || 0) >= (l._t || 0)) items[id] = v; }); guardaCache(); }
+  function enviar(obj, antes) { // cambia en pantalla ya; guarda en Drive por detrás
+    items[obj.id] = obj; guardaCache(); pintar(); enviando++;
+    cola = cola.then(() => subir([obj])).then(srv => { enviando--; mezclar(srv); if (!enviando) pintar(); })
+      .catch(e => { enviando--; if (antes) items[obj.id] = antes; else delete items[obj.id]; guardaCache(); pintar(); avisar(e); });
+  }
+  function cambiar(t) {
     const h = !t.hecha;
-    const nuevo = Object.assign({}, t, { hecha: h, hechaEl: h ? hoy() : '', _t: Date.now() });
-    items = await subir([nuevo]);
-    pintar();
+    enviar(Object.assign({}, t, { hecha: h, hechaEl: h ? hoy() : '', _t: Date.now() }), t);
   }
   async function agregar(contratos) {
     const ps = [...contratos.values()];
@@ -164,8 +170,7 @@ async function lista() {
     const b = new Alert(); b.title = '¿De qué contrato?'; ps.forEach(p => b.addAction(p.nombre)); b.addCancelAction('Cancelar');
     const i = await b.presentSheet(); if (i === -1) return;
     const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    items = await subir([{ id, kind: 'tarea', proy: ps[i].id, txt, fecha: '', hecha: false, hechaEl: '', creado: new Date().toISOString(), _t: Date.now() }]);
-    pintar();
+    enviar({ id, kind: 'tarea', proy: ps[i].id, txt, fecha: '', hecha: false, hechaEl: '', creado: new Date().toISOString(), _t: Date.now() }, null);
   }
   function fila(x) {
     const r = new UITableRow(); r.height = 60; r.dismissOnSelect = false;
@@ -176,7 +181,7 @@ async function lista() {
     t.widthWeight = 88; t.titleFont = Font.semiboldSystemFont(16); t.subtitleFont = Font.systemFont(12);
     if (x.t.hecha) t.titleColor = Color.gray();
     if (vence) t.subtitleColor = ROJO;
-    r.onSelect = () => { cambiar(x.t).catch(e => avisar(e)); };
+    r.onSelect = () => cambiar(x.t);
     tabla.addRow(r);
   }
   function grupo(p, n) {
@@ -204,7 +209,9 @@ async function lista() {
   }
   async function avisar(e) { const a = new Alert(); a.title = 'No se pudo guardar'; a.message = 'Revisa la conexión e inténtalo otra vez.\n' + (e && e.message || ''); a.addAction('OK'); await a.present(); }
   pintar();
+  bajar().then(d => { if (!enviando && d.enLinea) { mezclar(d.items); pintar(); } }).catch(() => {});
   await tabla.present(false);
+  await cola; // termina de guardar antes de cerrar
 }
 
 if (ENLACE.indexOf('script.google') < 0) {
