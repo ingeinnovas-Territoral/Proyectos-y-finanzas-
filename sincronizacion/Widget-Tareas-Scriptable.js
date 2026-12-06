@@ -142,7 +142,7 @@ function diaTxt() { const d = new Date(); const s = d.toLocaleDateString('es-CO'
 async function widget() {
   const w = new ListWidget(); fondo(w);
   w.url = 'scriptable:///run/' + encodeURIComponent(Script.name());
-  w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
+  w.refreshAfterDate = new Date(Date.now() + 10 * 60 * 1000);
   const fam = config.widgetFamily || 'large';
   let datos;
   try { datos = await bajar(); } catch (e) {
@@ -216,8 +216,12 @@ async function widget() {
   const pie = w.addStack(); pie.centerAlignContent();
   if (pend.length > max) texto(pie, '+' + plural(pend.length - max, 'pendiente más', 'pendientes más'), Font.semiboldSystemFont(10), VERDE);
   pie.addSpacer();
-  icono(pie, datos.enLinea ? 'arrow.triangle.2.circlepath' : 'wifi.slash', 9, TENUE); pie.addSpacer(3);
-  const hh = new Date(); texto(pie, (datos.enLinea ? '' : 'Sin conexión · ') + pad(hh.getHours()) + ':' + pad(hh.getMinutes()), Font.systemFont(9), TENUE);
+  const hh = new Date(); texto(pie, (datos.enLinea ? 'Actualizado ' : 'Sin conexión · ') + pad(hh.getHours()) + ':' + pad(hh.getMinutes()), Font.systemFont(9), TENUE);
+  pie.addSpacer(8);
+  // Botón Actualizar (en iOS, tocarlo abre Scriptable un momento y trae los datos nuevos)
+  const bt = pie.addStack(); bt.centerAlignContent(); bt.cornerRadius = 9; bt.setPadding(3, 8, 3, 8); bt.backgroundColor = new Color('#FFFFFF', 0.16);
+  bt.url = 'scriptable:///run/' + encodeURIComponent(Script.name()) + '?actualizar=1';
+  icono(bt, datos.enLinea ? 'arrow.clockwise' : 'wifi.slash', 10, VERDE); bt.addSpacer(4); texto(bt, 'Actualizar', Font.boldSystemFont(10), BLANCO);
   return w;
 }
 
@@ -314,6 +318,15 @@ if (ENLACE.indexOf('script.google') < 0) {
   if (config.runsInWidget) { const w = new ListWidget(); w.addText('Falta el enlace de sincronización'); Script.setWidget(w); } else await a.present();
 } else if (config.runsInWidget || config.runsInAccessoryWidget) {
   Script.setWidget(await widget());
+} else if (args.queryParameters && args.queryParameters.actualizar) {
+  // Tocaron "Actualizar" en el widget: trae los datos, reprograma avisos y vuelve
+  let ok = true, d;
+  try { d = await bajar(); ok = d.enLinea; await programarAvisos(d.items); } catch (e) { ok = false; }
+  const a = new Alert();
+  if (ok) { const { pend } = armar(d.items); a.title = '✅ Actualizado'; a.message = plural(pend.length, 'pendiente', 'pendientes') + '. Vuelve a la pantalla de inicio: el widget se pone al día en unos segundos.'; }
+  else { a.title = 'Sin conexión'; a.message = 'No pude traer los datos nuevos. Revisa el internet e inténtalo otra vez.'; }
+  a.addAction('Ver la lista'); a.addCancelAction('Listo');
+  if (await a.present() === 0) await lista();
 } else {
   await lista();
 }
