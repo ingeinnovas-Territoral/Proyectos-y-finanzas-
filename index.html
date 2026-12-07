@@ -57,8 +57,9 @@ h2{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;margi
 .tile.ancho{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:flex-start;min-height:60px}
 .tarjeta{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sombra);padding:14px 16px;color:inherit;font:inherit;text-align:left;transition:transform .15s var(--ease)}
 button.tarjeta{cursor:pointer}button.tarjeta:active{transform:scale(.98)}
-.fila{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.t-emp{display:inline-block;font-size:11px;font-weight:600;color:var(--green-tx);background:var(--green-soft);padding:2px 8px;border-radius:10px;margin-bottom:4px}
+.fila{display:flex;align-items:center;justify-content:space-between;gap:12px}.fila>:first-child{flex:1 1 auto;min-width:0}.fila>.monto,.fila>.dias,.fila>svg{flex:none}
+.t-nom,.t-sub,.t-txt{overflow-wrap:anywhere}
+.t-emp{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top;font-size:11px;font-weight:600;color:var(--green-tx);background:var(--green-soft);padding:2px 8px;border-radius:10px;margin-bottom:4px}
 .t-nom{font-weight:600;color:var(--navy-tx)}.t-sub{font-size:13px;color:var(--muted);margin-top:2px}
 .t-txt{font-size:13px;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .monto{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}.monto.pos{color:var(--green-tx)}
@@ -88,7 +89,16 @@ input,select,textarea{font:inherit;font-size:16px;font-weight:400;color:var(--fg
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--navy-2);box-shadow:0 0 0 3px var(--navy-soft)}
 button:focus-visible,a:focus-visible{outline:3px solid var(--navy-2);outline-offset:2px}
 .grande{font-size:28px;font-weight:700;text-align:center;min-height:64px}
-.fila2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fila2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}.fila2>*{min-width:0}
+/* iPhone: fechas, horas y listas con el mismo ancho y alto que el resto */
+input,select,textarea{display:block;max-width:100%;-webkit-appearance:none;appearance:none;margin:0}
+input[type=checkbox],input[type=radio]{-webkit-appearance:auto;appearance:auto;display:inline-block;width:auto}
+input[type=date],input[type=time]{min-width:0;width:100%;height:48px;line-height:24px;text-align:left;background:var(--card)}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:24px;margin:0}
+input::-webkit-datetime-edit{padding:0}input::-webkit-calendar-picker-indicator{margin:0 0 0 4px}
+select{height:48px;padding-right:38px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A869A' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:16px}
+textarea{line-height:1.4;resize:vertical;min-height:90px}
+input.grande{height:64px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--navy-soft);padding:5px;border-radius:16px}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
 .seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;font-weight:700;color:var(--navy-tx);cursor:pointer}
@@ -137,7 +147,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--navy-2);outline-off
 .visor-x{max-width:340px;flex:none;background:#fff;color:#16233B}
 .chipf{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}.chipf .ic{width:14px;height:14px}
 .capa.grupo{z-index:35}
-.capa{position:fixed;inset:0;background:var(--bg);z-index:40;overflow:auto}
+.capa{position:fixed;inset:0;background:var(--bg);z-index:40;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
 .capa[hidden]{display:none}.capa main{padding-bottom:40px}
 .capa.baul{z-index:30}.capa.baul .barra{background:#16233B}
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16233B;color:#fff;padding:9px 10px 9px 18px;border-radius:22px;font-size:14px;z-index:60;display:flex;gap:12px;align-items:center;max-width:92vw}
