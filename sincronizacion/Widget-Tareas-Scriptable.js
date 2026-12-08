@@ -20,6 +20,15 @@ const AZUL = new Color('#1F3864'), VERDE = new Color('#97C459'), ROJO = new Colo
 const NARANJA = new Color('#EF9F27'), NARANJA_OSC = new Color('#412402');
 const VIOLETA = new Color('#AFA9EC'), VIOLETA_FUERTE = new Color('#534AB7');
 const APP_OBRAS = 'https://ingeinnovas-territoral.github.io/Control-obras/';
+const APP_FIN = 'https://ingeinnovas-territoral.github.io/Proyectos-y-finanzas-/';
+// A dónde lleva cada pendiente al tocarlo
+const telDe = c => { const t = String((c && c.tel) || '').replace(/\D/g, ''); return t.length >= 7 ? t : ''; };
+function enlace(x) {
+  if (x.tipo === 'cliente') { const t = telDe(x.c); return t ? 'tel:' + t : APP_FIN + '#clientes'; }
+  if (x.o) return APP_OBRAS + '#/obra/' + x.o.obraId + '/' + (x.ruta || 'resumen');
+  if (x.tipo === 'recordatorio' && x.x && x.x.kind === 'cli') return APP_FIN + '#clientes';
+  return APP_FIN + '#contratos';
+}
 const fm = FileManager.local();
 const CACHE = fm.joinPath(fm.documentsDirectory(), 'tareas-obra-cache.json');
 const AVISOS = fm.joinPath(fm.documentsDirectory(), 'tareas-obra-avisos.json');
@@ -188,6 +197,7 @@ function seccion(w, emoji, nombre, n, color) {
 }
 function filaFin(w, x, compacta) {
   const f = w.addStack(); f.centerAlignContent(); f.backgroundColor = FILA; f.cornerRadius = 10; f.setPadding(compacta ? 5 : 6, 9, compacta ? 5 : 6, 9);
+  f.url = enlace(x);
   const atras = x.urg === 0;
   icono(f, x.tipo === 'contrato' ? 'building.2.fill' : atras && x.tipo === 'tarea' ? 'exclamationmark.circle.fill' : ICONO[x.tipo], 14, x.tipo === 'contrato' ? TENUE : atras ? ROJO : COLOR_TIPO[x.tipo]);
   f.addSpacer(8);
@@ -203,7 +213,7 @@ function filaFin(w, x, compacta) {
 }
 function filaObra(w, ob, conPend) {
   const o = ob.o, f = w.addStack(); f.layoutVertically(); f.backgroundColor = new Color('#EF9F27', 0.16); f.cornerRadius = 10; f.setPadding(6, 9, 6, 9);
-  f.borderColor = new Color('#EF9F27', 0.55); f.borderWidth = 1;
+  f.borderColor = new Color('#EF9F27', 0.55); f.borderWidth = 1; f.url = enlace(ob.pend[0] || { o, ruta: 'resumen' });
   const a = f.addStack(); a.centerAlignContent();
   icono(a, 'hammer.fill', 12, NARANJA); a.addSpacer(6);
   texto(a, o.nombre, Font.semiboldSystemFont(13), BLANCO, 1); a.addSpacer(6);
@@ -222,8 +232,8 @@ function filaObra(w, ob, conPend) {
 
 function filaCliente(w, x) {
   const f = w.addStack(); f.centerAlignContent(); f.backgroundColor = new Color('#AFA9EC', 0.14); f.cornerRadius = 9; f.setPadding(4, 9, 4, 9);
-  f.borderColor = new Color('#AFA9EC', 0.45); f.borderWidth = 1;
-  icono(f, 'person.fill', 11, VIOLETA); f.addSpacer(6);
+  f.borderColor = new Color('#AFA9EC', 0.45); f.borderWidth = 1; f.url = enlace(x);
+  icono(f, telDe(x.c) ? 'phone.fill' : 'person.fill', 11, VIOLETA); f.addSpacer(6);
   texto(f, x.c.cliente || 'Cliente', Font.semiboldSystemFont(12), BLANCO, 1); f.addSpacer(5);
   texto(f, x.c.valor ? plata(x.c.valor) : '', Font.mediumSystemFont(10), SUAVE, 1);
   f.addSpacer();
@@ -232,7 +242,7 @@ function filaCliente(w, x) {
 }
 function filaObraCompacta(w, ob) {
   const o = ob.o, f = w.addStack(); f.centerAlignContent(); f.backgroundColor = new Color('#EF9F27', 0.16); f.cornerRadius = 9; f.setPadding(5, 9, 5, 9);
-  f.borderColor = new Color('#EF9F27', 0.55); f.borderWidth = 1;
+  f.borderColor = new Color('#EF9F27', 0.55); f.borderWidth = 1; f.url = enlace(ob.pend[0] || { o, ruta: 'resumen' });
   icono(f, 'hammer.fill', 11, NARANJA); f.addSpacer(6);
   texto(f, o.nombre, Font.semiboldSystemFont(12), BLANCO, 1); f.addSpacer(6);
   const img = f.addImage(barra(o.avance, o.tiempo, 54, 5)); img.imageSize = new Size(54, 5); f.addSpacer(5);
@@ -303,7 +313,7 @@ async function widget() {
       const t = c.addStack(); t.centerAlignContent(); texto(t, emoji + ' ' + titulo.toUpperCase(), Font.heavySystemFont(9), color); t.addSpacer(); texto(t, String(lista.length), Font.boldRoundedSystemFont(11), color);
       c.addSpacer(5);
       if (!lista.length) texto(c, vacio, Font.systemFont(10), SUAVE, 2);
-      lista.slice(0, 3).forEach(x => { texto(c, linea(x), Font.mediumSystemFont(10), x.urg === 0 ? ROJO : BLANCO, 1); c.addSpacer(3); });
+      lista.slice(0, 3).forEach(x => { const l = c.addStack(); l.url = enlace(x); texto(l, linea(x), Font.mediumSystemFont(10), x.urg === 0 ? ROJO : BLANCO, 1); l.addSpacer(); c.addSpacer(3); });
     };
     const div = () => { cols.addSpacer(6); const d = cols.addStack(); d.size = new Size(1, 66); d.backgroundColor = new Color('#FFFFFF', 0.2); cols.addSpacer(6); };
     col('Finanzas', '💼', VERDE, pend, 'Al día ✓', x => x.txt);
@@ -368,14 +378,18 @@ async function lista() {
     enviar(Object.assign({}, x.p, { antRec: hoy(), _t: Date.now() }), x.p);
   }
   async function cliente(x) {
-    const c = x.c, a = new Alert(); a.title = 'Llamar a ' + c.cliente; a.message = x.sub;
-    if (c.tel) a.addAction('📞 Llamar ahora'); if (c.tel) a.addAction('💬 Escribir por WhatsApp');
-    a.addAction('✅ Ya hablé con él hoy'); a.addCancelAction('Cerrar');
-    const i = await a.present(); if (i === -1) return;
-    const tel = String(c.tel || '').replace(/\D/g, ''), op = c.tel ? i : i + 2;
-    if (op === 0) Safari.open('tel:' + tel);
-    else if (op === 1) Safari.open('https://wa.me/' + (tel.length === 10 ? '57' + tel : tel));
-    else enviar(Object.assign({}, c, { ultimo: hoy(), _t: Date.now() }), c);
+    const c = x.c; if (telDe(c)) { Safari.open('tel:' + telDe(c)); return; }
+    // Sin teléfono guardado: se puede agregar aquí mismo, y desde ahí tocarlo marca de una vez
+    const a = new Alert(); a.title = c.cliente; a.message = x.sub + '\n\nNo tiene teléfono guardado.';
+    a.addAction('📞 Agregar teléfono y llamar'); a.addAction('✅ Ya hablé con él hoy'); a.addAction('Abrir la app'); a.addCancelAction('Cerrar');
+    const i = await a.present();
+    if (i === 0) {
+      const b = new Alert(); b.title = 'Teléfono de ' + c.cliente; b.addTextField('300 123 4567'); b.addAction('Guardar y llamar'); b.addCancelAction('Cancelar');
+      if (await b.present() === -1) return;
+      const tel = b.textFieldValue(0).replace(/\D/g, ''); if (tel.length < 7) return;
+      enviar(Object.assign({}, c, { tel, _t: Date.now() }), c); Safari.open('tel:' + tel);
+    } else if (i === 1) enviar(Object.assign({}, c, { ultimo: hoy(), _t: Date.now() }), c);
+    else if (i === 2) Safari.open(APP_FIN + '#clientes');
   }
   function fila(x) {
     const r = new UITableRow(); r.height = 60; r.dismissOnSelect = false;
@@ -395,6 +409,7 @@ async function lista() {
     tabla.addRow(r);
   }
   async function abrirObra(o, ruta, x) {
+    Safari.open(APP_OBRAS + '#/obra/' + o.obraId + '/' + (ruta || 'resumen')); return;
     const a = new Alert(); a.title = (x ? EMOJI[x.tipo] + ' ' + x.txt : '🏗️ ' + o.nombre);
     a.message = o.nombre + '\n' + pctTxt(o.avance) + ' ejecutado' + (o.plazo ? ' · día ' + o.dia + ' de ' + o.plazo : '') + (o.porPagar ? '\nPor pagar: ' + plata(o.porPagar) : '') +
       '\n\nEsto se resuelve en la app Control de Obras (ícono Obras de tu pantalla de inicio).';
