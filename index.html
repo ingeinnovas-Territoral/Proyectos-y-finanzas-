@@ -149,6 +149,9 @@ input.grande{height:64px}
 .visor-x{max-width:340px;flex:none;background:#fff;color:#16233B}
 .chipf{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}.chipf .ic{width:14px;height:14px}
 .capa.grupo{z-index:35}
+.galeria{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.gal-it{display:flex;flex-direction:column;gap:4px;min-width:0}.gal-it .ft{position:relative;display:block;width:100%;aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--sunk);padding:0;cursor:pointer}.gal-it .ft img{width:100%;height:100%;object-fit:cover;display:block}
+.gal-it small{font-size:11px;line-height:1.25;color:var(--muted);text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gal-it small b{display:block;color:var(--navy-tx);font-size:12px}
+.visor-cap{flex:none;margin:0;color:#fff;font-size:14px;text-align:center}
 .capa{position:fixed;inset:0;background:var(--bg);z-index:40;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
 .capa[hidden]{display:none}.capa main{padding-bottom:40px}
 .capa.baul{z-index:30}.capa.baul .barra{background:#16233B}
@@ -166,7 +169,7 @@ input.grande{height:64px}
 <div id="pane" class="capa" hidden><header class="barra"><button class="atras" id="pBack" aria-label="Atrás"></button><div class="titulos"><h1 id="pTit"></h1></div></header><main><form id="frm" class="form" novalidate></form></main></div>
 <div id="compraV" class="capa grupo" hidden><header class="barra"><button class="atras" id="cBack" aria-label="Atrás"></button><div class="titulos"><h1 id="cTit"></h1><div class="sub" id="cSub"></div></div></header><main id="cMain"></main></div>
 <div id="grupoV" class="capa grupo" hidden><header class="barra"><button class="atras" id="gBack" aria-label="Atrás"></button><div class="titulos"><h1 id="gTit"></h1><div class="sub" id="gSub"></div></div></header><main id="gMain"></main></div>
-<div id="visor" class="visor" hidden><div class="visor-marco" id="visorMarco"><img id="visorImg" alt="Foto"></div><button class="btn visor-x" id="visorX">Cerrar</button></div>
+<div id="visor" class="visor" hidden><div class="visor-marco" id="visorMarco"><img id="visorImg" alt="Foto"></div><p class="visor-cap" id="visorCap"></p><button class="btn visor-x" id="visorX">Cerrar</button></div>
 <div id="vault" class="capa baul" hidden><header class="barra"><span class="marca" id="vIco"></span><div class="titulos"><h1>Baúl</h1><div class="sub" id="vSum"></div></div><button class="atras" id="vClose" aria-label="Cerrar baúl" style="width:auto;padding:0 14px">Cerrar</button></header>
 <main><div class="mosaico"><button class="tile" id="vAdd" type="button"><span id="vAddIc"></span>Nueva nota</button><button class="tile" id="vGasto" type="button"><span id="vGastoIc"></span>Anotar gasto privado</button><button class="tile claro" id="vTraer" type="button"><span id="vTraerIc"></span>Traer al baúl</button><button class="tile claro" id="vChg" type="button"><span id="vChgIc"></span>Cambiar palabra secreta</button></div><div class="lista" id="vList"></div></main></div>
 <div id="toast" class="toast" hidden role="status"><span id="tMsg"></span><button id="tAct" hidden>Deshacer</button></div>
@@ -196,7 +199,7 @@ const ESTADOS=[['Prospecto',10],['En formulación',25],['Propuesta enviada',40],
 const ACTIVOS=['Prospecto','En formulación','Propuesta enviada','Adjudicado','En ejecución'];
 const EST_C=['Esperando respuesta','En negociación','Aceptó','No aceptó'];
 const ABIERTA=['Esperando respuesta','En negociación'];
-const APP_VERSION='12-12-2026 17:43';
+const APP_VERSION='12-12-2026 17:50';
 const LS='gastos-proyectos-v1';
 let items=new Map(),coll=null,editing=null,undoFn=null,tTimer=0,view='inicio',q='',fEst='',fCli='',gTab='dia';
 let cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
@@ -550,7 +553,7 @@ const csvCell=v=>{const s=String(v??'');return /[",;\n]/.test(s)?'"'+s.replace(/
 async function copyCsv(rows,label){try{await navigator.clipboard.writeText(rows.map(r=>r.map(csvCell).join(';')).join('\n'));toast(label+' copiados: pégalos en Excel')}catch(e){toast('No se pudo copiar en este navegador')}}
 const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
   if(a==='addGrupo')openForm('grupo');if(a==='verGrupo')abrirGrupo(b.dataset.id);if(a==='editGrupo'){if(grupoPriv){if(vault)openForm('grupo',vault.grupos.find(x=>x.id===grupoAbierto),null,{priv:true})}else openForm('grupo',items.get(grupoAbierto))}
-  if(a==='addGG'){const g=grupoPriv?(vault?.grupos||[]).find(x=>x.id===grupoAbierto):items.get(grupoAbierto);openForm('mov',null,null,{priv:grupoPriv,tipo:'Gasto',grupo:grupoAbierto,fecha:today(),categoria:/obra|construc|casa|remodel/.test(norm(g?.nombre||''))?'Obra y construcción':undefined})}if(a==='verFoto')verFoto(b.dataset.key);
+  if(a==='addGG'){const g=grupoPriv?(vault?.grupos||[]).find(x=>x.id===grupoAbierto):items.get(grupoAbierto);openForm('mov',null,null,{priv:grupoPriv,tipo:'Gasto',grupo:grupoAbierto,fecha:today(),categoria:/obra|construc|casa|remodel/.test(norm(g?.nombre||''))?'Obra y construcción':undefined})}if(a==='verFoto')verFoto(b.dataset.key,b.dataset.cap);
   if(a==='addG')openForm('mov',null,'Gasto');if(a==='addI')openForm('mov',null,'Ingreso');if(a==='addP')openForm('proy');if(a==='budget')openForm('budget');
   if(a==='dictar'){openForm('dictar')}
   if(a==='addC')openForm('cli');if(a==='editC')openForm('cli',items.get(b.dataset.id));
@@ -621,7 +624,7 @@ function renderCompra(){const c=items.get(compraAbierta);if(!c){$('#compraV').hi
   <div class="prog" style="margin:0"><div style="width:${pct}%"></div></div>
   <div class="mosaico">${sd&&!c.cerrado?`<button class="tile" data-act="abonoC" data-id="${esc(c.id)}">${ico('sumar')}Registrar abono</button>`:''}<button class="tile claro${sd&&!c.cerrado?'':' ancho'}" data-act="editCompra" data-id="${esc(c.id)}">${ico('nota')}Editar compra y fotos</button></div>
   ${c.notas?`<div class="tarjeta"><div class="t-sub" style="white-space:pre-line">${esc(c.notas)}</div></div>`:''}
-  ${fs.length?`<h2>Fotos de la compra</h2><div class="fotos">${fs.map(k=>`<button class="ft" data-act="verFoto" data-key="${esc(k)}"><img alt="" data-k="${esc(k)}"></button>`).join('')}</div>`:''}
+  ${(()=>{const gal=[...abs.flatMap(x=>(x.fotos||[]).map(k=>({k,t:fcorta(x.fecha),v:money(x.valor),n:x.nota||'Abono'}))),...fs.map(k=>({k,t:'Compra',v:'',n:c.nombre}))];return gal.length?`<h2>Comprobantes (${gal.length})</h2><div class="galeria">${gal.map(g=>`<div class="gal-it"><button class="ft" data-act="verFoto" data-key="${esc(g.k)}" data-cap="${esc([g.n,g.t,g.v].filter(Boolean).join(' · '))}"><img alt="" data-k="${esc(g.k)}"></button><small><b>${esc(g.v||g.t)}</b>${esc(g.v?g.t:'')}</small></div>`).join('')}</div>`:''})()}
   <h2>Abonos</h2><div class="lista">${abs.length?abs.map(x=>{const nf=(x.fotos||[]).length;return `<button class="tarjeta fila" data-act="verAbono" data-id="${esc(x.id)}"><div><div class="t-nom">${esc(x.nota||'Abono')}</div><div class="t-sub">${esc(fcorta(x.fecha))}${x.metodo?' · '+esc(x.metodo):''} · ${nf?`<span class="chipf">${ico('camara')}${nf}</span>`:'sin comprobante'}</div></div><div class="monto pos">${esc(money(x.valor))}</div></button>`}).join(''):vacio('Aún no hay abonos. Toca “Registrar abono”.')}</div>`;
   $('#cMain').querySelectorAll('img[data-k]').forEach(im=>fotoGet(im.dataset.k).then(b=>{if(b)im.src=URL.createObjectURL(b)}))}
 function compraCard(c){const pg=pagadoC(c),sd=saldoC(c),pct=c.valor?Math.min(100,pg/c.valor*100):0,ult=(c.abonos||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha))[0],nf=fotosDe(c).length+(c.abonos||[]).reduce((t,x)=>t+(x.fotos||[]).length,0);
@@ -743,8 +746,8 @@ function pintarFotos(){const c=$('#fFotos');if(!c)return;
   c.querySelectorAll('img[data-n]').forEach(im=>{im.src=URL.createObjectURL(ff.nuevos[+im.dataset.n])})}
 async function agregarFotos(files){for(const f of files){try{ff.nuevos.push(await achicar(f,1400,.75,false))}catch(e){toast('No pude abrir una de las fotos')}}pintarFotos()}
 function quitarFoto(r){const [t,v]=[r.slice(0,1),r.slice(2)];if(t==='k'){ff.keep=ff.keep.filter(k=>k!==v);ff.quitar.push(v)}else ff.nuevos.splice(+v,1);pintarFotos()}
-async function verFoto(r){let b=null;if(r.startsWith('n:'))b=ff.nuevos[+r.slice(2)];else if(r.startsWith('x:'))b=await vFotoGet(r.slice(2));else if(r.startsWith('k:'))b=await fotoLeer(r.slice(2));else b=await fotoGet(r);if(!b)return toast('No encontré esa foto en este celular');
-  $('#visorImg').src=URL.createObjectURL(b);$('#visor').hidden=false}
+async function verFoto(r,cap){let b=null;if(r.startsWith('n:'))b=ff.nuevos[+r.slice(2)];else if(r.startsWith('x:'))b=await vFotoGet(r.slice(2));else if(r.startsWith('k:'))b=await fotoLeer(r.slice(2));else b=await fotoGet(r);if(!b)return toast('No encontré esa foto en este celular');
+  $('#visorImg').src=URL.createObjectURL(b);$('#visorCap').textContent=cap||'';$('#visor').hidden=false}
 $('#visorX').addEventListener('click',()=>{$('#visor').hidden=true});$('#visor').addEventListener('click',e=>{if(e.target.id==='visor'||e.target.id==='visorMarco')$('#visor').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#visor').hidden)$('#visor').hidden=true});
 function guardarFotos(id){const keys=[...ff.keep],base=Date.now().toString(36);
