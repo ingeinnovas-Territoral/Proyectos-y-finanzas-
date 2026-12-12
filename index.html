@@ -164,6 +164,7 @@ input.grande{height:64px}
 <main id="main"></main>
 <nav class="tabs" id="tabs"></nav>
 <div id="pane" class="capa" hidden><header class="barra"><button class="atras" id="pBack" aria-label="Atrás"></button><div class="titulos"><h1 id="pTit"></h1></div></header><main><form id="frm" class="form" novalidate></form></main></div>
+<div id="compraV" class="capa grupo" hidden><header class="barra"><button class="atras" id="cBack" aria-label="Atrás"></button><div class="titulos"><h1 id="cTit"></h1><div class="sub" id="cSub"></div></div></header><main id="cMain"></main></div>
 <div id="grupoV" class="capa grupo" hidden><header class="barra"><button class="atras" id="gBack" aria-label="Atrás"></button><div class="titulos"><h1 id="gTit"></h1><div class="sub" id="gSub"></div></div></header><main id="gMain"></main></div>
 <div id="visor" class="visor" hidden><div class="visor-marco" id="visorMarco"><img id="visorImg" alt="Foto"></div><button class="btn visor-x" id="visorX">Cerrar</button></div>
 <div id="vault" class="capa baul" hidden><header class="barra"><span class="marca" id="vIco"></span><div class="titulos"><h1>Baúl</h1><div class="sub" id="vSum"></div></div><button class="atras" id="vClose" aria-label="Cerrar baúl" style="width:auto;padding:0 14px">Cerrar</button></header>
@@ -195,7 +196,7 @@ const ESTADOS=[['Prospecto',10],['En formulación',25],['Propuesta enviada',40],
 const ACTIVOS=['Prospecto','En formulación','Propuesta enviada','Adjudicado','En ejecución'];
 const EST_C=['Esperando respuesta','En negociación','Aceptó','No aceptó'];
 const ABIERTA=['Esperando respuesta','En negociación'];
-const APP_VERSION='12-12-2026 17:36';
+const APP_VERSION='12-12-2026 17:43';
 const LS='gastos-proyectos-v1';
 let items=new Map(),coll=null,editing=null,undoFn=null,tTimer=0,view='inicio',q='',fEst='',fCli='',gTab='dia';
 let cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
@@ -350,7 +351,7 @@ function vMas(){
   <button class="tarjeta fila" data-act="csvC"><div><div class="t-nom">Copiar posibles clientes</div><div class="t-sub">Para pegar en Excel</div></div>${ico('doc')}</button>
   <p class="nota">${coll?'Tus datos se guardan en tu cuenta de Claude y los ves igual en el celular y el computador.':(syUrl()?'Tus datos se guardan en este equipo y en tu Google Drive. Las fotos quedan solo en cada equipo.':'Tus datos se guardan en este navegador. Para tenerlos en el iPhone, el iPad y el widget a la vez, activa “Sincronizar con Google Drive”.')}</p>`}
 
-function render(){if(!$('#grupoV').hidden)renderGrupo();
+function render(){if(!$('#grupoV').hidden)renderGrupo();if(!$('#compraV').hidden)renderCompra();
   const v={inicio:vInicio,gastos:vGastos,contratos:vContratos,clientes:vClientes,mas:vMas}[view]||vInicio;
   const qf=document.activeElement&&document.activeElement.id==='q';
   $('#main').innerHTML=v();
@@ -418,7 +419,7 @@ function syncForm(){return `<p class="nota">Pega el enlace de tu script de Googl
   <p class="nota"><b>Antes de activarlo, guarda una copia de seguridad en cada equipo</b> (abajo, en “Guardar copia”).</p>
   <label class="campo">Enlace de sincronización<input name="syurl" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec?k=…" value="${esc(syUrl())}"></label>
   <p class="nota">Déjalo vacío para dejar de sincronizar. Las fotos siguen guardadas solo en cada equipo.</p>`}
-const TIT={gacompra:()=>'Pasar grupo a Compras',compra:o=>o?'Editar compra':'Nueva compra',abono:()=>'Registrar abono',pago:()=>'Registrar pago',tarea:o=>o?.id?'Editar tarea':'Nueva tarea',sync:()=>'Google Drive',traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
+const TIT={gacompra:()=>'Pasar grupo a Compras',compra:o=>o?'Editar compra':'Nueva compra',abono:o=>o?'Abono':'Registrar abono',pago:()=>'Registrar pago',tarea:o=>o?.id?'Editar tarea':'Nueva tarea',sync:()=>'Google Drive',traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
 function openForm(kind,o,tipo,pre){
   editing={kind,o,pre,priv:!!(pre&&pre.priv)};tipo=o?.tipo||pre?.tipo||tipo||'Gasto';
   const body={gacompra:()=>gACompraForm(editing.pre),compra:()=>compraForm(o),abono:()=>abonoForm(editing.pre),pago:()=>pagoForm(o||pre),tarea:()=>tareaForm(o||pre),sync:syncForm,traer:traerForm,grupo:()=>grupoForm(o),recordar:()=>recForm(o||pre),gcfg:gcfgForm,diario:diarioForm,dictar:dictarForm,cli:()=>cliForm(o||pre),mov:()=>movForm(o||pre,tipo),proy:()=>proyForm(o||pre),budget:budgetForm,ventry:()=>vEntryForm(o),vsetup:vSetupForm,vchange:vSetupForm}[kind]();
@@ -455,6 +456,8 @@ $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic
     closeForm();vSave();renderVault();if(!$('#grupoV').hidden)renderGrupo();toast(kind==='mov'?'Movimiento privado eliminado':'Grupo privado eliminado');return}
   if(kind==='recordar'){const {pid,r}=o;closeForm();conGoogle(async()=>{try{await gApi('DELETE','/'+encodeURIComponent(r.id));const x=items.get(pid);if(x)put({...x,recs:(x.recs||[]).filter(y=>y.id!==r.id)});toast('Recordatorio eliminado de Google Calendar')}catch(err){gErr(err)}});return}
   if(kind==='ventry'){if(!vault)return;vault.entries=vault.entries.filter(x=>x.id!==o.id);closeForm();renderVault();vSave();toast('Nota eliminada',()=>{if(vault){vault.entries.unshift(o);renderVault();vSave()}});return}
+  if(kind==='abono'){const c=items.get(editing.pre?.cid);closeForm();if(c){const nuevo={...c,abonos:(c.abonos||[]).filter(y=>y.id!==o.id)};put(nuevo);toast('Abono borrado',()=>put(c))}return}
+  if(kind==='compra')$('#compraV').hidden=true;
   if(kind==='grupo')$('#grupoV').hidden=true;
   closeForm();del(o.id);if(o.recs?.length)borrarRecs(o,false);toast(kind==='grupo'?'Grupo eliminado (sus gastos quedan sin grupo)':kind==='mov'?'Movimiento eliminado':kind==='cli'?'Cotización eliminada':kind==='tarea'?'Tarea eliminada':'Contrato eliminado',()=>put(o))});
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
@@ -474,8 +477,8 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
     const cur2=o&&items.get(o.id);const c={id:o?.id||newId('co'),kind:'compra',nombre:fd.nombre.trim(),vendedor:fd.vendedor.trim(),valor:v,fecha:fd.fecha||today(),notas:fd.notas.trim(),cerrado:fd.cerrado==='si',abonos:(cur2&&cur2.abonos)||[],creado:o?.creado||new Date().toISOString()};
     c.fotos=guardarFotos(c.id);closeForm();put(c);toast(o?'Compra guardada':'Compra creada. Registra los abonos con “Registrar abono”');return}
   if(kind==='abono'){const c=items.get(editing.pre?.cid);if(!c){closeForm();return}const v=digits(fd.valor);if(!v)return bad('Escribe cuánto abonaste.');if(!fd.fecha)return bad('Pon la fecha del abono.');
-    const ab={id:newId('ab'),fecha:fd.fecha,valor:v,nota:(fd.nota||'').trim(),metodo:fd.metodo};ab.fotos=guardarFotos(ab.id);const nuevo={...c,abonos:[...(c.abonos||[]),ab]};closeForm();put(nuevo);
-    toast(saldoC(nuevo)?'Abono registrado. Saldo '+money(saldoC(nuevo)):'¡Compra pagada completa!',()=>put(c));return}
+    const ab={...(o||{}),id:o?.id||newId('ab'),fecha:fd.fecha,valor:v,nota:(fd.nota||'').trim(),metodo:fd.metodo};ab.fotos=guardarFotos(ab.id);const nuevo={...c,abonos:o?(c.abonos||[]).map(y=>y.id===ab.id?ab:y):[...(c.abonos||[]),ab]};closeForm();put(nuevo);
+    toast(o?'Abono actualizado':saldoC(nuevo)?'Abono registrado. Saldo '+money(saldoC(nuevo)):'¡Compra pagada completa!',()=>put(c));return}
   if(kind==='pago'){const x=o||editing.pre,pr=items.get(x?.pid);if(!pr){closeForm();return}const v=digits(fd.valor);if(!v)return bad('Escribe cuánto te pagaron.');if(!fd.fecha)return bad('Pon la fecha del pago.');
     const pg={id:newId('pg'),fecha:fd.fecha,valor:v,nota:(fd.nota||'').trim()};const nuevo={...pr,pagos:[...(pr.pagos||[]),pg]};
     if(pr.estado==='Adjudicado')nuevo.estado='En ejecución';closeForm();put(nuevo);toast(pendiente(nuevo)?'Pago registrado. Faltan '+money(pendiente(nuevo)):'Pago registrado. Contrato pagado completo',()=>put(pr));return}
@@ -557,6 +560,8 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='gTab'){gTab=b.dataset.t;render();window.scrollTo(0,0)}
   if(a==='goCompras'){gTab='compras';if(location.hash==='#gastos')render();else location.hash='gastos'}
   if(a==='gACompra'&&!grupoPriv){const g=items.get(grupoAbierto);if(g)openForm('gacompra',null,null,{gid:g.id})}
+  if(a==='verCompra')abrirCompra(b.dataset.id);
+  if(a==='verAbono'){const c=items.get(compraAbierta),x=c&&(c.abonos||[]).find(y=>y.id===b.dataset.id);if(x)openForm('abono',x,null,{cid:c.id})}
   if(a==='addCompra')openForm('compra');if(a==='editCompra')openForm('compra',items.get(b.dataset.id));
   if(a==='abonoC'){const c=items.get(b.dataset.id);if(c)openForm('abono',null,null,{cid:c.id})}
   if(a==='csvCo')copyCsv([['Compra','Vendedor','Fecha','Valor','Pagado','Saldo','Abonos','Notas'],...all('compra').map(c=>[c.nombre,c.vendedor,c.fecha,c.valor,pagadoC(c),saldoC(c),(c.abonos||[]).length,c.notas])],'Compras');
@@ -575,7 +580,7 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='editM')openForm('mov',items.get(b.dataset.id));if(a==='editP')openForm('proy',items.get(b.dataset.id));if(a==='go')location.hash=b.dataset.v;
   if(a==='csvM'){const pn=id=>(items.get(id)||{}).nombre||'';copyCsv([['Fecha','Tipo','Categoría','Descripción','Medio de pago','Grupo','Proyecto','Monto'],...all('mov').sort((x,y)=>x.fecha.localeCompare(y.fecha)).map(m=>[m.fecha,m.tipo,m.categoria,m.descripcion,m.metodo,pn(m.grupo),pn(m.proyecto),m.monto])],'Movimientos')}
   if(a==='csvP')copyCsv([['Nombre','Objeto','Entidad o cliente','Empresa','Tipo','Estado','Probabilidad %','Valor','Tiempo de ejecución (meses)','Utilidad %','Utilidad','Anticipo %','Anticipo','Anticipo recibido','Cobrado','Pendiente','Inicio','Notas'],...all('proy').map(p=>[p.nombre,p.objeto,p.cliente,p.empresa,p.tipoP,p.estado,p.prob,p.valor,p.meses,p.util,Math.round(ut(p)),p.ant||'',antV(p)||'',p.antRec||'',cobrado(p),COBRO.includes(p.estado)?pendiente(p):'',p.inicio,p.notas])],'Contratos')};
-$('#main').addEventListener('click',onAct);$('#gMain').addEventListener('click',onAct);
+$('#main').addEventListener('click',onAct);$('#gMain').addEventListener('click',onAct);$('#cMain').addEventListener('click',onAct);
 $('#hAcc').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;cur=new Date(cur.getFullYear(),cur.getMonth()+(b.dataset.act==='mPrev'?-1:1),1);render()});
 $('#main').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#movList').innerHTML=listaMovs(mes().movs)}});
 $('#main').addEventListener('change',e=>{if(e.target.classList.contains('restIn')){const f=e.target.files[0];e.target.value='';if(f)restaurarCopia(f);return}if(e.target.classList.contains('fotoIn')){const f=e.target.files[0];e.target.value='';if(f)leerFactura(f);return}if(e.target.id==='fEst'){fEst=e.target.value;render()}if(e.target.id==='fCli'){fCli=e.target.value;render()}});
@@ -606,8 +611,21 @@ function devolverAGrupo(c){const gid=c.desdeGrupo||newId('g'),g=items.get(gid)||
 function repararCompras(){for(const c of all('compra')){if(!c.desdeGrupo||!(c.abonos||[]).some(x=>!x.fotos))continue;let resto=[...fotosDe(c)];
   const abonos=(c.abonos||[]).map(x=>{if(x.fotos)return x;const mid=x.id.startsWith('ab')?x.id.slice(2):'';const mias=mid?resto.filter(k=>k===mid||k.startsWith(mid+':')):[];resto=resto.filter(k=>!mias.includes(k));return {...x,fotos:mias}});
   put({...c,abonos,fotos:resto})}}
+let compraAbierta=null;
+function abrirCompra(id){compraAbierta=id;$('#compraV').hidden=false;$('#compraV').scrollTop=0;renderCompra()}
+$('#cBack').addEventListener('click',()=>{$('#compraV').hidden=true;compraAbierta=null;render()});
+function renderCompra(){const c=items.get(compraAbierta);if(!c){$('#compraV').hidden=true;return}
+  const pg=pagadoC(c),sd=saldoC(c),pct=c.valor?Math.min(100,pg/c.valor*100):0,abs=(c.abonos||[]).slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')),fs=fotosDe(c);
+  $('#cTit').textContent=c.nombre;$('#cSub').textContent=[c.vendedor,'desde '+fcorta(c.fecha)].filter(Boolean).join(' · ');
+  $('#cMain').innerHTML=`<div class="kpis">${kpi('Valor total',mcorto(c.valor))}${kpi('Pagado',mcorto(pg),Math.round(pct)+'% de la compra','pos')}${kpi('Saldo',sd?mcorto(sd):'Pagado','',sd?'neg':'pos')}${kpi('Abonos',String(abs.length),abs[0]?'último '+fcorta(abs[0].fecha):'sin abonos')}</div>
+  <div class="prog" style="margin:0"><div style="width:${pct}%"></div></div>
+  <div class="mosaico">${sd&&!c.cerrado?`<button class="tile" data-act="abonoC" data-id="${esc(c.id)}">${ico('sumar')}Registrar abono</button>`:''}<button class="tile claro${sd&&!c.cerrado?'':' ancho'}" data-act="editCompra" data-id="${esc(c.id)}">${ico('nota')}Editar compra y fotos</button></div>
+  ${c.notas?`<div class="tarjeta"><div class="t-sub" style="white-space:pre-line">${esc(c.notas)}</div></div>`:''}
+  ${fs.length?`<h2>Fotos de la compra</h2><div class="fotos">${fs.map(k=>`<button class="ft" data-act="verFoto" data-key="${esc(k)}"><img alt="" data-k="${esc(k)}"></button>`).join('')}</div>`:''}
+  <h2>Abonos</h2><div class="lista">${abs.length?abs.map(x=>{const nf=(x.fotos||[]).length;return `<button class="tarjeta fila" data-act="verAbono" data-id="${esc(x.id)}"><div><div class="t-nom">${esc(x.nota||'Abono')}</div><div class="t-sub">${esc(fcorta(x.fecha))}${x.metodo?' · '+esc(x.metodo):''} · ${nf?`<span class="chipf">${ico('camara')}${nf}</span>`:'sin comprobante'}</div></div><div class="monto pos">${esc(money(x.valor))}</div></button>`}).join(''):vacio('Aún no hay abonos. Toca “Registrar abono”.')}</div>`;
+  $('#cMain').querySelectorAll('img[data-k]').forEach(im=>fotoGet(im.dataset.k).then(b=>{if(b)im.src=URL.createObjectURL(b)}))}
 function compraCard(c){const pg=pagadoC(c),sd=saldoC(c),pct=c.valor?Math.min(100,pg/c.valor*100):0,ult=(c.abonos||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha))[0],nf=fotosDe(c).length+(c.abonos||[]).reduce((t,x)=>t+(x.fotos||[]).length,0);
-  return `<div class="tarjeta"${c.cerrado?' style="opacity:.65"':''}><button class="cli-main" data-act="editCompra" data-id="${esc(c.id)}"><div class="t-nom">${esc(c.nombre)}</div>${c.vendedor?`<div class="t-sub">${esc(c.vendedor)}</div>`:''}
+  return `<div class="tarjeta"${c.cerrado?' style="opacity:.65"':''}><button class="cli-main" data-act="verCompra" data-id="${esc(c.id)}"><div class="t-nom">${esc(c.nombre)}</div>${c.vendedor?`<div class="t-sub">${esc(c.vendedor)}</div>`:''}
   <div class="datos"><div><span>Valor</span><b>${esc(mcorto(c.valor))}</b></div><div><span>Pagado</span><b style="color:var(--green-tx)">${esc(mcorto(pg))}</b></div><div><span>Saldo</span><b>${sd?esc(mcorto(sd)):'Pagado'}</b></div></div>
   <div class="prog"><div style="width:${pct}%"></div></div><div class="t-pie"><span>${Math.round(pct)}% pagado · ${(c.abonos||[]).length} ${(c.abonos||[]).length===1?'abono':'abonos'}${nf?' · '+nf+(nf===1?' foto':' fotos'):''}</span><span>${ult?'Último '+esc(fcorta(ult.fecha)):'Sin abonos'}</span></div></button>
   ${sd&&!c.cerrado?`<div class="acc"><span style="flex:1"></span><button class="mini verde" data-act="abonoC" data-id="${esc(c.id)}">${ico('sumar')} Registrar abono</button></div>`:''}</div>`}
@@ -620,11 +638,11 @@ function compraForm(c){const ab=(c&&c.abonos)||[];
   <label class="campo">Notas<textarea name="notas" rows="3" maxlength="2000" placeholder="Escritura, promesa de compraventa, fechas de pago…">${esc(c?.notas||'')}</textarea></label>
   ${c&&c.desdeGrupo?'<button type="button" class="btn sec" id="fDevolver">Devolver a grupo (deshacer el paso a Compras)</button>':''}
   <label class="campo">¿Compra terminada?<select name="cerrado"><option value="no">No, sigo pagando</option><option value="si"${c?.cerrado?' selected':''}>Sí, ya está pagada o cerrada</option></select></label>`}
-function abonoForm(x){const c=items.get(x?.cid);if(!c)return '';
+function abonoForm(x){const c=items.get(x?.cid);if(!c)return '';const e=editing&&editing.o;
   return `<div class="tarjeta"><div class="t-nom">${esc(c.nombre)}</div><div class="datos"><div><span>Valor</span><b>${esc(mcorto(c.valor))}</b></div><div><span>Pagado</span><b>${esc(mcorto(pagadoC(c)))}</b></div><div><span>Saldo</span><b>${esc(mcorto(saldoC(c)))}</b></div></div></div>
-  <label class="campo">¿Cuánto abonaste?<input name="valor" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0"></label>
-  <div class="fila2"><label class="campo">Fecha<input type="date" name="fecha" value="${esc(today())}"></label><label class="campo">Medio de pago<select name="metodo">${opts(METODOS)}</select></label></div>
-  <label class="campo">Concepto<input name="nota" maxlength="80" placeholder="Ej.: Cuota 3 de 12"></label>
+  <label class="campo">¿Cuánto abonaste?<input name="valor" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${e&&e.valor?esc(e.valor.toLocaleString('es-CO')):''}"></label>
+  <div class="fila2"><label class="campo">Fecha<input type="date" name="fecha" value="${esc(e?.fecha||today())}"></label><label class="campo">Medio de pago<select name="metodo">${opts(METODOS,e?.metodo)}</select></label></div>
+  <label class="campo">Concepto<input name="nota" maxlength="80" placeholder="Ej.: Cuota 3 de 12" value="${esc(e?.nota||'')}"></label>
   ${fotosBlock()}`}
 
 /* ---------- Pagos de contratos ---------- */
@@ -900,7 +918,7 @@ function renderVault(){if(!vault)return;const es=vault.entries,tot=es.reduce((a,
 function vPing(){clearTimeout(vTimer);vTimer=setTimeout(closeVault,5*60*1000)}
 function openVault(){$('#vault').hidden=false;renderVault()}
 function closeVault(){clearTimeout(vTimer);if(editing&&(['ventry','vchange','traer'].includes(editing.kind)||editing.priv))closeForm();if(grupoPriv){$('#grupoV').hidden=true;grupoPriv=false;grupoAbierto=null}vault=null;$('#vault').hidden=true;$('#vList').innerHTML='';$('#vSum').textContent=''}
-$('#vIco').innerHTML=ico('llave');$('#gBack').innerHTML=ico('atras');$('#vAddIc').innerHTML=ico('nota');$('#vChgIc').innerHTML=ico('llave');$('#hIco').innerHTML=ico('plata');$('#pBack').innerHTML=ico('atras');
+$('#vIco').innerHTML=ico('llave');$('#cBack').innerHTML=ico('atras');$('#gBack').innerHTML=ico('atras');$('#vAddIc').innerHTML=ico('nota');$('#vChgIc').innerHTML=ico('llave');$('#hIco').innerHTML=ico('plata');$('#pBack').innerHTML=ico('atras');
 $('#vClose').addEventListener('click',closeVault);
 $('#vAdd').addEventListener('click',()=>{vPing();openForm('ventry')});
 $('#vGasto').addEventListener('click',()=>{vPing();openForm('mov',null,null,{priv:true,tipo:'Gasto',fecha:today()})});
