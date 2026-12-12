@@ -195,7 +195,7 @@ const ESTADOS=[['Prospecto',10],['En formulación',25],['Propuesta enviada',40],
 const ACTIVOS=['Prospecto','En formulación','Propuesta enviada','Adjudicado','En ejecución'];
 const EST_C=['Esperando respuesta','En negociación','Aceptó','No aceptó'];
 const ABIERTA=['Esperando respuesta','En negociación'];
-const APP_VERSION='12-12-2026 17:28';
+const APP_VERSION='12-12-2026 17:36';
 const LS='gastos-proyectos-v1';
 let items=new Map(),coll=null,editing=null,undoFn=null,tTimer=0,view='inicio',q='',fEst='',fCli='',gTab='dia';
 let cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
@@ -357,7 +357,7 @@ function render(){if(!$('#grupoV').hidden)renderGrupo();
   if(qf){const i=$('#q');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
   $('#tabs').innerHTML=[['inicio','Inicio','home'],['gastos','Gastos','plata'],['contratos','Contratos','obra'],['clientes','Posible cliente','cliente'],['mas','Más','mas']].map(([k,n,i])=>`<a href="#${k}" class="${k===view?'activa':''}">${ico(i)}${n}</a>`).join('');
 }
-function route(){view=['inicio','gastos','contratos','clientes','mas'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio';render();window.scrollTo(0,0)}
+function route(){repararCompras();view=['inicio','gastos','contratos','clientes','mas'].includes(location.hash.slice(1))?location.hash.slice(1):'inicio';render();window.scrollTo(0,0)}
 
 /* ---------- formularios ---------- */
 function movForm(m,tipo){
@@ -427,7 +427,8 @@ function openForm(kind,o,tipo,pre){
   $('#frm').innerHTML=body+`<div class="error" id="fErr" hidden></div><button class="btn">${kind==='dictar'?'Entender lo que dije':kind==='recordar'||kind==='diario'?'Guardar en Google Calendar':'Guardar'}</button>${conDel?'<button type="button" class="btn peligro" id="fDel">Eliminar</button>':''}`;
   $('#pane').hidden=false;$('#pane').scrollTop=0;
   const f=$('#fMonto')||$('#frm input:not([type=radio])');if(f&&kind!=='proy'&&!pre)f.focus();
-  if(kind==='mov'||kind==='grupo'||kind==='compra')initFotos(o,editing.priv);
+  if(kind==='mov'||kind==='grupo'||kind==='compra'||kind==='abono')initFotos(o,editing.priv);
+  $('#frm').querySelectorAll('.abfotos img[data-k]').forEach(im=>fotoGet(im.dataset.k).then(b=>{if(b)im.src=URL.createObjectURL(b)}));
   if(editing.priv&&o&&kind==='mov')$('#frm').insertAdjacentHTML('beforeend','<button type="button" class="btn sec" id="fSacar">Sacar del baúl (volver a la app)</button>');if(kind==='ventry')initFotos(o,true);
 }
 function closeForm(){$('#pane').hidden=true;editing=null;pendingFoto=null;stopMic();ff={keep:[],nuevos:[],quitar:[]};fotoLeer=k=>fotoGet(k)}
@@ -441,6 +442,7 @@ $('#frm').addEventListener('input',e=>{const t=e.target;
   if(t.name==='tipo'){$('#fCat').innerHTML=opts(t.value==='Ingreso'?CAT_I:CAT_G)}
   if(t.id==='fEstado'){const x=ESTADOS.find(z=>z[0]===t.value);if(x)$('#fProb').value=x[1]}});
 $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic();return}
+  if(e.target.id==='fDevolver'&&editing&&editing.o){const c=items.get(editing.o.id);if(c){closeForm();devolverAGrupo(c)}return}
   const da=e.target.closest('[data-delabono]');if(da&&editing&&editing.kind==='compra'&&editing.o){const c=items.get(editing.o.id);if(c){const nuevo={...c,abonos:(c.abonos||[]).filter(x=>x.id!==da.dataset.delabono)};put(nuevo);editing.o=nuevo;da.closest('.tarjeta').remove();toast('Abono borrado',()=>put(c))}return}
   const dp=e.target.closest('[data-delpago]');if(dp&&editing&&editing.kind==='proy'&&editing.o){const pr=items.get(editing.o.id);if(pr){const nuevo={...pr,pagos:(pr.pagos||[]).filter(x=>x.id!==dp.dataset.delpago)};put(nuevo);editing.o=nuevo;dp.closest('.tarjeta').remove();toast('Pago borrado',()=>put(pr))}return}
   if(e.target.id==='fSacar'&&editing&&editing.o){const m=editing.o;closeForm();sacarDelBaul([],[m]);return}
@@ -458,19 +460,21 @@ $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   const fd=Object.fromEntries(new FormData($('#frm'))),{kind,o}=editing,bad=m=>{const x=$('#fErr');x.textContent=m;x.hidden=false};
   if(kind==='gacompra'){const g=items.get(editing.pre?.gid);if(!g){closeForm();return}
-    const ms=all('mov').filter(m=>m.grupo===g.id),gs=ms.filter(m=>m.tipo!=='Ingreso'),ins=ms.filter(m=>m.tipo==='Ingreso'),pag=gs.reduce((t,m)=>t+m.monto,0);
-    const v=digits(fd.valor);if(!v)return bad('Escribe el valor total de la compra.');if(v<pag)return bad('El valor total no puede ser menor a lo ya pagado ('+money(pag)+').');
+    const ms=all('mov').filter(m=>m.grupo===g.id),selIds=[...$('#frm').querySelectorAll('input[name=esAbono]:checked')].map(x=>x.value);
+    const ab=ms.filter(m=>selIds.includes(m.id)&&m.tipo!=='Ingreso'),quedan=ms.filter(m=>!ab.includes(m)),pag=ab.reduce((t,m)=>t+m.monto,0);
+    if(!ab.length)return bad('Marca al menos un movimiento que sea abono de la compra.');
+    const v=digits(fd.valor);if(!v)return bad('Escribe el valor total de la compra.');if(v<pag)return bad('El valor total no puede ser menor a lo ya abonado ('+money(pag)+').');
     const c={id:newId('co'),kind:'compra',nombre:(fd.nombre||g.nombre).trim(),vendedor:(fd.vendedor||'').trim(),valor:v,fecha:fd.fecha||today(),notas:g.descripcion||'',cerrado:false,
-      fotos:[...fotosDe(g),...gs.flatMap(m=>fotosDe(m))],abonos:gs.map(m=>({id:'ab'+m.id,fecha:m.fecha,valor:m.monto,nota:m.descripcion||m.categoria,metodo:m.metodo||''})),desdeGrupo:g.id,creado:new Date().toISOString()};
+      fotos:quedan.length?[]:[...fotosDe(g)],abonos:ab.map(m=>({id:'ab'+m.id,fecha:m.fecha,valor:m.monto,nota:m.descripcion||m.categoria,metodo:m.metodo||'',fotos:fotosDe(m),orig:{...m}})),desdeGrupo:g.id,grupoOrig:{...g},creado:new Date().toISOString()};
     closeForm();$('#grupoV').hidden=true;grupoAbierto=null;
-    put(c);for(const m of gs)del(m.id);for(const m of ins)put({...m,grupo:''});del(g.id);
+    put(c);for(const m of ab)del(m.id);if(!quedan.length)del(g.id);
     gTab='compras';if(location.hash==='#gastos')render();else location.hash='gastos';
-    toast(gs.length+(gs.length===1?' gasto pasó':' gastos pasaron')+' a abonos de “'+c.nombre+'”',()=>{del(c.id);put(g);for(const m of ms)put(m)});return}
+    toast(ab.length+(ab.length===1?' abono pasó':' abonos pasaron')+' a “'+c.nombre+'”'+(quedan.length?'; '+quedan.length+(quedan.length===1?' sigue en el grupo':' siguen en el grupo'):''),()=>{del(c.id);put(g);for(const m of ms)put(m)});return}
   if(kind==='compra'){if(!fd.nombre.trim())return bad('Escribe qué estás comprando.');const v=digits(fd.valor);if(!v)return bad('Escribe el valor total de la compra.');
     const cur2=o&&items.get(o.id);const c={id:o?.id||newId('co'),kind:'compra',nombre:fd.nombre.trim(),vendedor:fd.vendedor.trim(),valor:v,fecha:fd.fecha||today(),notas:fd.notas.trim(),cerrado:fd.cerrado==='si',abonos:(cur2&&cur2.abonos)||[],creado:o?.creado||new Date().toISOString()};
     c.fotos=guardarFotos(c.id);closeForm();put(c);toast(o?'Compra guardada':'Compra creada. Registra los abonos con “Registrar abono”');return}
   if(kind==='abono'){const c=items.get(editing.pre?.cid);if(!c){closeForm();return}const v=digits(fd.valor);if(!v)return bad('Escribe cuánto abonaste.');if(!fd.fecha)return bad('Pon la fecha del abono.');
-    const ab={id:newId('ab'),fecha:fd.fecha,valor:v,nota:(fd.nota||'').trim(),metodo:fd.metodo};const nuevo={...c,abonos:[...(c.abonos||[]),ab]};closeForm();put(nuevo);
+    const ab={id:newId('ab'),fecha:fd.fecha,valor:v,nota:(fd.nota||'').trim(),metodo:fd.metodo};ab.fotos=guardarFotos(ab.id);const nuevo={...c,abonos:[...(c.abonos||[]),ab]};closeForm();put(nuevo);
     toast(saldoC(nuevo)?'Abono registrado. Saldo '+money(saldoC(nuevo)):'¡Compra pagada completa!',()=>put(c));return}
   if(kind==='pago'){const x=o||editing.pre,pr=items.get(x?.pid);if(!pr){closeForm();return}const v=digits(fd.valor);if(!v)return bad('Escribe cuánto te pagaron.');if(!fd.fecha)return bad('Pon la fecha del pago.');
     const pg={id:newId('pg'),fecha:fd.fecha,valor:v,nota:(fd.nota||'').trim()};const nuevo={...pr,pagos:[...(pr.pagos||[]),pg]};
@@ -585,14 +589,24 @@ function seccionCompras(){const cs=all('compra').sort((a,b)=>(a.cerrado-b.cerrad
   ${act.length?`<div class="kpis">${kpi('Pagado',mcorto(pag),'en '+act.length+(act.length===1?' compra':' compras'),'pos')}${kpi('Saldo por pagar',mcorto(sal),'',sal?'neg':'')}${kpi('Abonado este mes',mcorto(mes_))}${kpi('Valor total',mcorto(act.reduce((s,c)=>s+c.valor,0)))}</div>`:''}
   <div class="mosaico"><button class="tile ancho" data-act="addCompra">${ico('sumar')}Nueva compra (un lote, un carro…)</button></div>
   <div class="lista">${cs.length?cs.map(compraCard).join(''):vacio('Aún no tienes compras. Crea una, por ejemplo “Lote Villavicencio”, y ve registrando cada abono.')}</div>`}
-function gACompraForm(x){const g=items.get(x?.gid);if(!g)return '';const ms=all('mov').filter(m=>m.grupo===g.id),gs=ms.filter(m=>m.tipo!=='Ingreso'),ins=ms.filter(m=>m.tipo==='Ingreso'),pag=gs.reduce((t,m)=>t+m.monto,0);
+function gACompraForm(x){const g=items.get(x?.gid);if(!g)return '';const ms0=all('mov').filter(m=>m.grupo===g.id).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+  const fila=m=>{const ing=m.tipo==='Ingreso',nf=fotosDe(m).length;return `<label class="tarjeta fila" style="cursor:pointer${ing?';opacity:.6':''}"><span style="display:flex;gap:12px;align-items:center"><input type="checkbox" name="esAbono" value="${esc(m.id)}"${ing?' disabled':' checked'} style="width:22px;height:22px;min-height:0;flex:none"><span><span class="t-nom" style="display:block">${esc(m.descripcion||m.categoria)}</span><span class="t-sub" style="display:block">${esc(fcorta(m.fecha))} · ${esc(m.categoria)}${nf?' · '+nf+(nf===1?' foto':' fotos'):''}${ing?' · ingreso, se queda':''}</span></span></span><span class="monto${ing?' pos':''}">${ing?'+':''}${esc(money(m.monto))}</span></label>`};
+  const lista=`<h2>¿Cuáles son abonos de la compra?</h2><p class="nota">Desmarca lo que no sea abono (por ejemplo escrituras, impuestos o gastos de visita): eso se queda en el grupo tal como está. Cada abono se lleva sus propias fotos.</p><div class="lista">${ms0.map(fila).join('')}</div>`;const ms=all('mov').filter(m=>m.grupo===g.id),gs=ms.filter(m=>m.tipo!=='Ingreso'),ins=ms.filter(m=>m.tipo==='Ingreso'),pag=gs.reduce((t,m)=>t+m.monto,0);
   const f0=gs.map(m=>m.fecha).sort()[0]||today();
-  return `<p class="nota">El grupo se convierte en una compra. Sus ${gs.length} ${gs.length===1?'gasto pasa':'gastos pasan'} a ser abonos (con fecha, monto y fotos) y dejan de contar como gastos del mes.${ins.length?(ins.length===1?' El ingreso del grupo queda':' Los '+ins.length+' ingresos del grupo quedan')+' en Día a día, sin grupo.':''}</p>
+  return lista+`<h2>Datos de la compra</h2><p class="nota">El grupo se convierte en una compra. Sus ${gs.length} ${gs.length===1?'gasto pasa':'gastos pasan'} a ser abonos (con fecha, monto y fotos) y dejan de contar como gastos del mes.${ins.length?(ins.length===1?' El ingreso del grupo queda':' Los '+ins.length+' ingresos del grupo quedan')+' en Día a día, sin grupo.':''}</p>
   <div class="tarjeta"><div class="t-nom">${esc(g.nombre)}</div><div class="datos d2"><div><span>Abonos</span><b>${gs.length}</b></div><div><span>Ya pagado</span><b style="color:var(--green-tx)">${esc(mcorto(pag))}</b></div></div></div>
   <label class="campo">Nombre de la compra<input name="nombre" maxlength="100" value="${esc(g.nombre)}"></label>
   <label class="campo">Valor total de la compra<input name="valor" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${esc((g.presupuesto||pag).toLocaleString('es-CO'))}"></label>
   <div class="fila2"><label class="campo">A quién le compras<input name="vendedor" maxlength="80"></label><label class="campo">Fecha de la compra<input type="date" name="fecha" value="${esc(f0)}"></label></div>`}
-function compraCard(c){const pg=pagadoC(c),sd=saldoC(c),pct=c.valor?Math.min(100,pg/c.valor*100):0,ult=(c.abonos||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha))[0],nf=fotosDe(c).length;
+function devolverAGrupo(c){const gid=c.desdeGrupo||newId('g'),g=items.get(gid)||{...(c.grupoOrig||{}),id:gid,kind:'grupo',nombre:c.nombre,descripcion:c.notas||'',presupuesto:c.valor,cerrado:false,creado:c.creado};
+  if(!g.fotos||!g.fotos.length)g.fotos=[...fotosDe(c)];
+  const ms=(c.abonos||[]).map(x=>x.orig?{...x.orig,grupo:gid,fotos:x.fotos||x.orig.fotos||[]}:{id:x.id.startsWith('ab')?x.id.slice(2):newId('m'),kind:'mov',tipo:'Gasto',monto:x.valor,fecha:x.fecha,categoria:'Otros gastos',descripcion:x.nota||'Abono',metodo:x.metodo||'Efectivo',proyecto:'',grupo:gid,fotos:x.fotos||[],creado:x.fecha});
+  put(g);for(const m of ms)put(m);del(c.id);gTab='grupos';render();toast('Devuelto al grupo “'+g.nombre+'” con '+ms.length+' movimientos',()=>{put(c);for(const m of ms)del(m.id)})}
+/* Compras pasadas desde un grupo antes de que cada abono tuviera fotos: devolver cada comprobante a su abono */
+function repararCompras(){for(const c of all('compra')){if(!c.desdeGrupo||!(c.abonos||[]).some(x=>!x.fotos))continue;let resto=[...fotosDe(c)];
+  const abonos=(c.abonos||[]).map(x=>{if(x.fotos)return x;const mid=x.id.startsWith('ab')?x.id.slice(2):'';const mias=mid?resto.filter(k=>k===mid||k.startsWith(mid+':')):[];resto=resto.filter(k=>!mias.includes(k));return {...x,fotos:mias}});
+  put({...c,abonos,fotos:resto})}}
+function compraCard(c){const pg=pagadoC(c),sd=saldoC(c),pct=c.valor?Math.min(100,pg/c.valor*100):0,ult=(c.abonos||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha))[0],nf=fotosDe(c).length+(c.abonos||[]).reduce((t,x)=>t+(x.fotos||[]).length,0);
   return `<div class="tarjeta"${c.cerrado?' style="opacity:.65"':''}><button class="cli-main" data-act="editCompra" data-id="${esc(c.id)}"><div class="t-nom">${esc(c.nombre)}</div>${c.vendedor?`<div class="t-sub">${esc(c.vendedor)}</div>`:''}
   <div class="datos"><div><span>Valor</span><b>${esc(mcorto(c.valor))}</b></div><div><span>Pagado</span><b style="color:var(--green-tx)">${esc(mcorto(pg))}</b></div><div><span>Saldo</span><b>${sd?esc(mcorto(sd)):'Pagado'}</b></div></div>
   <div class="prog"><div style="width:${pct}%"></div></div><div class="t-pie"><span>${Math.round(pct)}% pagado · ${(c.abonos||[]).length} ${(c.abonos||[]).length===1?'abono':'abonos'}${nf?' · '+nf+(nf===1?' foto':' fotos'):''}</span><span>${ult?'Último '+esc(fcorta(ult.fecha)):'Sin abonos'}</span></div></button>
@@ -601,15 +615,17 @@ function compraForm(c){const ab=(c&&c.abonos)||[];
   return `<label class="campo">¿Qué estás comprando?<input name="nombre" maxlength="100" placeholder="Ej.: Lote Villavicencio" value="${esc(c?.nombre||'')}"></label>
   <label class="campo">Valor total de la compra<input name="valor" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${c&&c.valor?esc(c.valor.toLocaleString('es-CO')):''}"></label>
   <div class="fila2"><label class="campo">A quién le compras<input name="vendedor" maxlength="80" value="${esc(c?.vendedor||'')}"></label><label class="campo">Fecha de la compra<input type="date" name="fecha" value="${esc(c?.fecha||today())}"></label></div>
-  ${ab.length?`<div class="campo">Abonos<div class="lista">${ab.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(x=>`<div class="tarjeta fila"><div><div class="t-nom">${esc(x.nota||'Abono')}</div><div class="t-sub">${esc(fcorta(x.fecha))}${x.metodo?' · '+esc(x.metodo):''}</div></div><div class="monto pos">${esc(money(x.valor))}</div><button type="button" class="mini" data-delabono="${esc(x.id)}" aria-label="Borrar abono">×</button></div>`).join('')}</div><span class="nota" style="font-weight:400">Pagado ${esc(money(pagadoC(c)))} de ${esc(money(c.valor))} · saldo ${esc(money(saldoC(c)))}</span></div>`:''}
+  ${ab.length?`<div class="campo">Abonos<div class="lista">${ab.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(x=>`<div class="tarjeta"><div class="fila"><div><div class="t-nom">${esc(x.nota||'Abono')}</div><div class="t-sub">${esc(fcorta(x.fecha))}${x.metodo?' · '+esc(x.metodo):''}</div></div><div class="monto pos">${esc(money(x.valor))}</div><button type="button" class="mini" data-delabono="${esc(x.id)}" aria-label="Borrar abono">×</button></div>${(x.fotos||[]).length?`<div class="fotos abfotos" style="margin-top:8px">${x.fotos.map(k=>`<div class="ft" data-ver="k:${esc(k)}"><img alt="Comprobante" data-k="${esc(k)}"></div>`).join('')}</div>`:''}</div>`).join('')}</div><span class="nota" style="font-weight:400">Pagado ${esc(money(pagadoC(c)))} de ${esc(money(c.valor))} · saldo ${esc(money(saldoC(c)))}</span></div>`:''}
   ${fotosBlock()}
   <label class="campo">Notas<textarea name="notas" rows="3" maxlength="2000" placeholder="Escritura, promesa de compraventa, fechas de pago…">${esc(c?.notas||'')}</textarea></label>
+  ${c&&c.desdeGrupo?'<button type="button" class="btn sec" id="fDevolver">Devolver a grupo (deshacer el paso a Compras)</button>':''}
   <label class="campo">¿Compra terminada?<select name="cerrado"><option value="no">No, sigo pagando</option><option value="si"${c?.cerrado?' selected':''}>Sí, ya está pagada o cerrada</option></select></label>`}
 function abonoForm(x){const c=items.get(x?.cid);if(!c)return '';
   return `<div class="tarjeta"><div class="t-nom">${esc(c.nombre)}</div><div class="datos"><div><span>Valor</span><b>${esc(mcorto(c.valor))}</b></div><div><span>Pagado</span><b>${esc(mcorto(pagadoC(c)))}</b></div><div><span>Saldo</span><b>${esc(mcorto(saldoC(c)))}</b></div></div></div>
   <label class="campo">¿Cuánto abonaste?<input name="valor" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0"></label>
   <div class="fila2"><label class="campo">Fecha<input type="date" name="fecha" value="${esc(today())}"></label><label class="campo">Medio de pago<select name="metodo">${opts(METODOS)}</select></label></div>
-  <label class="campo">Concepto<input name="nota" maxlength="80" placeholder="Ej.: Cuota 3 de 12"></label>`}
+  <label class="campo">Concepto<input name="nota" maxlength="80" placeholder="Ej.: Cuota 3 de 12"></label>
+  ${fotosBlock()}`}
 
 /* ---------- Pagos de contratos ---------- */
 function pagoForm(x){const pr=items.get(x?.pid);if(!pr)return '';const pe=pendiente(pr);
@@ -926,7 +942,7 @@ setInterval(()=>{if(document.visibilityState==='visible')sincronizar()},60000);
 
 /* ---------- arranque ---------- */
 window.addEventListener('hashchange',route);
-loadLocal();route();setStatus('local');if(syUrl())sincronizar();
+loadLocal();repararCompras();route();setStatus('local');if(syUrl())sincronizar();
 if(gid())gLoad().then(gInit).catch(()=>{});
 (async()=>{
   if(!window.claude||!claude.use)return;
