@@ -207,6 +207,9 @@ const opts=(arr,sel)=>arr.map(o=>`<option${o===sel?' selected':''}>${esc(o)}</op
 const all=k=>[...items.values()].filter(o=>o.kind===k);
 const ut=p=>p.valor*(p.util||0)/100;
 const antV=x=>Math.round((x.valor||0)*(x.ant||0)/100);
+const COBRO=['Adjudicado','En ejecución','Terminado'];
+const cobrado=p=>(p.antRec?antV(p):0)+(p.pagos||[]).reduce((s,x)=>s+(x.valor||0),0);
+const pendiente=p=>Math.max(0,(p.valor||0)-cobrado(p));
 const antPend=p=>(p.estado==='Adjudicado'||p.estado==='En ejecución')&&p.ant>0&&!p.antRec;
 const ultAnt=()=>{const l=[...all('cli'),...all('proy')].filter(x=>x.ant>0).sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));return l.length?l[0].ant:''};
 const dias=(a,b)=>a?Math.max(0,Math.round((new Date((b||today())+'T12:00')-new Date(a+'T12:00'))/864e5)):0;
@@ -238,9 +241,10 @@ function proyCard(p){const d=p.inicio?new Date(p.inicio+'T12:00'):null,est=p.est
   ${p.objeto?`<div class="t-txt">${esc(p.objeto)}</div>`:''}${p.cliente?`<div class="t-sub">${esc(p.cliente)}</div>`:''}
   <div class="datos"><div><span>Valor</span><b>${esc(mcorto(p.valor))}</b></div><div><span>Ejecución</span><b>${p.meses?esc(p.meses)+' meses':'—'}</b></div><div><span>Utilidad${p.util?' '+esc(p.util)+'%':''}</span><b>${esc(mcorto(ut(p)))}</b></div></div>
   ${p.ant?`<div class="t-sub" style="margin-top:8px">Anticipo ${esc(p.ant)}%: <b style="color:var(--navy-tx)">${esc(mshort(antV(p)))}</b> · ${p.antRec?'recibido el '+esc(fcorta(p.antRec)):'pendiente'}</div>`:''}
-  <div class="prog"><div style="width:${Math.max(0,Math.min(100,+p.prob||0))}%"></div></div>
-  <div class="t-pie"><span class="chip${cls}">${esc(est)}</span><span>${esc(p.prob||0)}% probable</span><span>${d?'Inicia '+esc(d.toLocaleDateString('es-CO',{month:'short',year:'numeric'})):'Sin fecha de inicio'}</span></div></button>
-  ${ACTIVOS.includes(est)?`<div class="acc">${antPend(p)?`<span class="nota">Anticipo por cobrar: <b>${esc(money(antV(p)))}</b></span>`:''}<span style="flex:1"></span><button class="mini" data-act="addR" data-pid="${esc(p.id)}">${ico('reloj')} Recordarme</button>${antPend(p)?`<button class="mini verde" data-act="antP" data-id="${esc(p.id)}">Recibí el anticipo</button>`:''}</div>`:''}${recsHtml(p)}${ACTIVOS.includes(est)?tareasHtml(p):''}</div>`}
+  ${COBRO.includes(est)?`<div class="datos d2" style="margin-top:8px"><div><span>Cobrado</span><b style="color:var(--green-tx)">${esc(mcorto(cobrado(p)))}</b></div><div><span>Pendiente</span><b${pendiente(p)?'':' style="color:var(--green-tx)"'}>${pendiente(p)?esc(mcorto(pendiente(p))):'Pagado'}</b></div></div>
+  <div class="prog"><div style="width:${p.valor?Math.min(100,cobrado(p)/p.valor*100):0}%"></div></div>`:`<div class="prog"><div style="width:${Math.max(0,Math.min(100,+p.prob||0))}%"></div></div>`}
+  <div class="t-pie"><span class="chip${cls}">${esc(est)}</span><span>${COBRO.includes(est)?(p.valor?Math.round(cobrado(p)/p.valor*100):0)+'% cobrado':esc(p.prob||0)+'% probable'}</span><span>${d?'Inicia '+esc(d.toLocaleDateString('es-CO',{month:'short',year:'numeric'})):'Sin fecha de inicio'}</span></div></button>
+  ${ACTIVOS.includes(est)||(est==='Terminado'&&pendiente(p))?`<div class="acc">${antPend(p)?`<span class="nota">Anticipo por cobrar: <b>${esc(money(antV(p)))}</b></span>`:''}<span style="flex:1"></span>${COBRO.includes(est)&&pendiente(p)?`<button class="mini verde" data-act="pagoP" data-id="${esc(p.id)}">${ico('sumar')} Registrar pago</button>`:''}<button class="mini" data-act="addR" data-pid="${esc(p.id)}">${ico('reloj')} Recordarme</button>${antPend(p)?`<button class="mini verde" data-act="antP" data-id="${esc(p.id)}">Recibí el anticipo</button>`:''}</div>`:''}${recsHtml(p)}${ACTIVOS.includes(est)?tareasHtml(p):''}</div>`}
 const tareasDe=pid=>all('tarea').filter(t=>t.proy===pid).sort((a,b)=>(a.hecha-b.hecha)||((a.fecha||'9')+(a.creado||'')).localeCompare((b.fecha||'9')+(b.creado||'')));
 const tareasPend=()=>{const ps=new Map(all('proy').filter(p=>ACTIVOS.includes(p.estado)).map(p=>[p.id,p]));return all('tarea').filter(t=>!t.hecha&&ps.has(t.proy)).map(t=>({t,p:ps.get(t.proy)})).sort((a,b)=>((a.t.fecha||'9')+(a.t.creado||'')).localeCompare((b.t.fecha||'9')+(b.t.creado||'')))};
 function tareaRow(t,nom){const v=!t.hecha&&t.fecha&&t.fecha<=today();
@@ -316,7 +320,7 @@ function vContratos(){
   header('Contratos y proyectos',ps.length?act.length+(act.length===1?' activo':' activos')+' de '+ps.length:'Lo que viene',false);
   const l=ps.filter(p=>!fEst||p.estado===fEst).sort((a,b)=>(ACTIVOS.includes(b.estado)-ACTIVOS.includes(a.estado))||(a.inicio||'9').localeCompare(b.inicio||'9'));
   return `<div class="kpis">${kpi('Valor de contratos activos',mshort(act.reduce((s,p)=>s+p.valor,0)))}${kpi('Utilidades esperadas',mshort(act.reduce((s,p)=>s+ut(p),0)),'','pos')}
-  ${kpi('Adjudicado y en ejecución',mshort(ps.filter(p=>p.estado==='Adjudicado'||p.estado==='En ejecución').reduce((s,p)=>s+p.valor,0)))}${kpi('Utilidad según probabilidad',mshort(act.reduce((s,p)=>s+ut(p)*(p.prob||0)/100,0)))}${kpi('Anticipos por cobrar',mshort(ps.filter(antPend).reduce((s,p)=>s+antV(p),0)),ps.filter(antPend).length+' por cobrar',ps.some(antPend)?'neg':'')}${kpi('Anticipos recibidos',mshort(ps.filter(p=>p.antRec).reduce((s,p)=>s+antV(p),0)),ps.filter(p=>p.antRec).length+' recibidos','pos')}</div>
+  ${kpi('Adjudicado y en ejecución',mshort(ps.filter(p=>p.estado==='Adjudicado'||p.estado==='En ejecución').reduce((s,p)=>s+p.valor,0)))}${kpi('Utilidad según probabilidad',mshort(act.reduce((s,p)=>s+ut(p)*(p.prob||0)/100,0)))}${kpi('Anticipos por cobrar',mshort(ps.filter(antPend).reduce((s,p)=>s+antV(p),0)),ps.filter(antPend).length+' por cobrar',ps.some(antPend)?'neg':'')}${kpi('Saldo por cobrar',mshort(ps.filter(p=>COBRO.includes(p.estado)).reduce((s,p)=>s+pendiente(p),0)),(n=>n+(n===1?' contrato con saldo':' contratos con saldo'))(ps.filter(p=>COBRO.includes(p.estado)&&pendiente(p)).length),ps.some(p=>COBRO.includes(p.estado)&&pendiente(p))?'neg':'')}</div>
   <div class="mosaico"><button class="tile ancho" data-act="addP">${ico('sumar')}Nuevo contrato o proyecto</button></div>
   <select id="fEst" aria-label="Filtrar por estado"><option value="">Todos los estados</option>${opts(ESTADOS.map(e=>e[0]),fEst)}</select>
   <div class="lista">${l.length?l.map(proyCard).join(''):vacio(ps.length?'No hay contratos en ese estado.':'Aquí van las licitaciones, formulaciones y diseños que vienen. Toca “Nuevo contrato o proyecto”.')}</div>`}
@@ -374,6 +378,7 @@ function proyForm(p){
   <div class="fila2"><label class="campo">Empresa<select name="empresa">${opts(EMPRESAS,p?.empresa)}</select></label><label class="campo">Tipo<select name="tipoP">${opts(TIPOS_P,p?.tipoP)}</select></label></div>
   <div class="fila2"><label class="campo">Estado<select name="estado" id="fEstado">${opts(ESTADOS.map(e=>e[0]),p?.estado)}</select></label>
   <label class="campo">Probabilidad (%)<input name="prob" id="fProb" type="number" inputmode="numeric" min="0" max="100" step="5" value="${esc(p?.prob??10)}"></label></div>
+  ${p&&p.id&&((p.pagos||[]).length||p.antRec)?`<div class="campo">Pagos recibidos<div class="lista" id="fPagos">${p.antRec?`<div class="tarjeta fila"><div><div class="t-nom">Anticipo</div><div class="t-sub">${esc(fcorta(p.antRec))}</div></div><div class="monto pos">${esc(money(antV(p)))}</div></div>`:''}${(p.pagos||[]).slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(x=>`<div class="tarjeta fila"><div><div class="t-nom">${esc(x.nota||'Pago')}</div><div class="t-sub">${esc(fcorta(x.fecha))}</div></div><div class="monto pos">${esc(money(x.valor))}</div><button type="button" class="mini" data-delpago="${esc(x.id)}" aria-label="Borrar pago">×</button></div>`).join('')}</div><span class="nota" style="font-weight:400">Cobrado ${esc(money(cobrado(p)))} de ${esc(money(p.valor))} · pendiente ${esc(money(pendiente(p)))}</span></div>`:''}
   <label class="campo">Notas<textarea name="notas" rows="3" maxlength="2000" placeholder="Proceso SECOP, requisitos, contactos…">${esc(p?.notas||'')}</textarea></label>`}
 function cliForm(c){
   return `<label class="campo">Cliente (persona o entidad)<input name="cliente" maxlength="120" value="${esc(c?.cliente||'')}"></label>
@@ -404,10 +409,10 @@ function syncForm(){return `<p class="nota">Pega el enlace de tu script de Googl
   <p class="nota"><b>Antes de activarlo, guarda una copia de seguridad en cada equipo</b> (abajo, en “Guardar copia”).</p>
   <label class="campo">Enlace de sincronización<input name="syurl" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec?k=…" value="${esc(syUrl())}"></label>
   <p class="nota">Déjalo vacío para dejar de sincronizar. Las fotos siguen guardadas solo en cada equipo.</p>`}
-const TIT={tarea:o=>o?.id?'Editar tarea':'Nueva tarea',sync:()=>'Google Drive',traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
+const TIT={pago:()=>'Registrar pago',tarea:o=>o?.id?'Editar tarea':'Nueva tarea',sync:()=>'Google Drive',traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
 function openForm(kind,o,tipo,pre){
-  editing={kind,o,priv:!!(pre&&pre.priv)};tipo=o?.tipo||pre?.tipo||tipo||'Gasto';
-  const body={tarea:()=>tareaForm(o||pre),sync:syncForm,traer:traerForm,grupo:()=>grupoForm(o),recordar:()=>recForm(o||pre),gcfg:gcfgForm,diario:diarioForm,dictar:dictarForm,cli:()=>cliForm(o||pre),mov:()=>movForm(o||pre,tipo),proy:()=>proyForm(o||pre),budget:budgetForm,ventry:()=>vEntryForm(o),vsetup:vSetupForm,vchange:vSetupForm}[kind]();
+  editing={kind,o,pre,priv:!!(pre&&pre.priv)};tipo=o?.tipo||pre?.tipo||tipo||'Gasto';
+  const body={pago:()=>pagoForm(o||pre),tarea:()=>tareaForm(o||pre),sync:syncForm,traer:traerForm,grupo:()=>grupoForm(o),recordar:()=>recForm(o||pre),gcfg:gcfgForm,diario:diarioForm,dictar:dictarForm,cli:()=>cliForm(o||pre),mov:()=>movForm(o||pre,tipo),proy:()=>proyForm(o||pre),budget:budgetForm,ventry:()=>vEntryForm(o),vsetup:vSetupForm,vchange:vSetupForm}[kind]();
   $('#pTit').textContent=TIT[kind](o);
   const conDel=o||(kind==='diario'&&cfg().diario);
   $('#frm').innerHTML=body+`<div class="error" id="fErr" hidden></div><button class="btn">${kind==='dictar'?'Entender lo que dije':kind==='recordar'||kind==='diario'?'Guardar en Google Calendar':'Guardar'}</button>${conDel?'<button type="button" class="btn peligro" id="fDel">Eliminar</button>':''}`;
@@ -427,6 +432,7 @@ $('#frm').addEventListener('input',e=>{const t=e.target;
   if(t.name==='tipo'){$('#fCat').innerHTML=opts(t.value==='Ingreso'?CAT_I:CAT_G)}
   if(t.id==='fEstado'){const x=ESTADOS.find(z=>z[0]===t.value);if(x)$('#fProb').value=x[1]}});
 $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic();return}
+  const dp=e.target.closest('[data-delpago]');if(dp&&editing&&editing.kind==='proy'&&editing.o){const pr=items.get(editing.o.id);if(pr){const nuevo={...pr,pagos:(pr.pagos||[]).filter(x=>x.id!==dp.dataset.delpago)};put(nuevo);editing.o=nuevo;dp.closest('.tarjeta').remove();toast('Pago borrado',()=>put(pr))}return}
   if(e.target.id==='fSacar'&&editing&&editing.o){const m=editing.o;closeForm();sacarDelBaul([],[m]);return}
   if(e.target.closest('#fPegarBtn')){pegarBoton();return}
   const fx=e.target.closest('[data-quitar]');if(fx){quitarFoto(fx.dataset.quitar);return}const fv=e.target.closest('[data-ver]');if(fv){verFoto(fv.dataset.ver);return}if(e.target.id!=='fDel'||!editing)return;const {kind,o}=editing;
@@ -441,6 +447,9 @@ $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic
   closeForm();del(o.id);if(o.recs?.length)borrarRecs(o,false);toast(kind==='grupo'?'Grupo eliminado (sus gastos quedan sin grupo)':kind==='mov'?'Movimiento eliminado':kind==='cli'?'Cotización eliminada':kind==='tarea'?'Tarea eliminada':'Contrato eliminado',()=>put(o))});
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   const fd=Object.fromEntries(new FormData($('#frm'))),{kind,o}=editing,bad=m=>{const x=$('#fErr');x.textContent=m;x.hidden=false};
+  if(kind==='pago'){const x=o||editing.pre,pr=items.get(x?.pid);if(!pr){closeForm();return}const v=digits(fd.valor);if(!v)return bad('Escribe cuánto te pagaron.');if(!fd.fecha)return bad('Pon la fecha del pago.');
+    const pg={id:newId('pg'),fecha:fd.fecha,valor:v,nota:(fd.nota||'').trim()};const nuevo={...pr,pagos:[...(pr.pagos||[]),pg]};
+    if(pr.estado==='Adjudicado')nuevo.estado='En ejecución';closeForm();put(nuevo);toast(pendiente(nuevo)?'Pago registrado. Faltan '+money(pendiente(nuevo)):'Pago registrado. Contrato pagado completo',()=>put(pr));return}
   if(kind==='traer'){if(!vault){closeForm();return}const sel=[...$('#frm').querySelectorAll('input[name=sel]:checked')].map(x=>x.value);if(!sel.length)return bad('Marca lo que quieres llevar al baúl.');
     const gs=sel.filter(v=>v.startsWith('g:')).map(v=>items.get(v.slice(2))).filter(Boolean),gids=gs.map(g=>g.id);
     const ms=all('mov').filter(m=>gids.includes(m.grupo)||sel.includes('m:'+m.id));closeForm();llevarAlBaul(gs,ms);return}
@@ -495,6 +504,7 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
     const cerr=!ABIERTA.includes(fd.estado);
     rec={id:o?.id||newId('c'),kind:'cli',cliente:fd.cliente.trim(),tel:fd.tel.trim(),que:fd.que.trim(),valor:digits(fd.valor),ant:Math.max(0,Math.min(100,+fd.ant||0)),enviada:fd.enviada,empresa:fd.empresa,estado:fd.estado,ultimo:fd.ultimo||'',notas:fd.notas.trim(),cerrada:cerr?(o?.cerrada||today()):'',creado:o?.creado||new Date().toISOString()};
   }else rec={...cfg(),id:'config',kind:'config',presupuesto:digits(fd.presupuesto)};
+  if(kind==='proy'&&o){const cur=items.get(o.id);rec.pagos=(cur&&cur.pagos)||o.pagos||[]}
   if((kind==='cli'||kind==='proy')&&o?.recs)rec.recs=o.recs;
   const cerro=rec.recs?.length&&((kind==='cli'&&!ABIERTA.includes(rec.estado))||(kind==='proy'&&!ACTIVOS.includes(rec.estado)));
   if(kind==='cli'&&rec.estado==='Aceptó'&&o?.estado!=='Aceptó'){closeForm();const pr=aceptarCliente(rec);toast('Pasó a Contratos como adjudicado',()=>deshacerAceptar(o||null,pr));if(cerro)borrarRecs(rec,true);return}
@@ -514,6 +524,7 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='addC')openForm('cli');if(a==='editC')openForm('cli',items.get(b.dataset.id));
   if(a==='addT')openForm('tarea',null,null,{proy:b.dataset.pid});if(a==='editT')openForm('tarea',items.get(b.dataset.id));if(a==='syncCfg')openForm('sync');
   if(a==='tgT'){const t=items.get(b.dataset.id);if(t){const h=!t.hecha;put({...t,hecha:h,hechaEl:h?today():''});toast(h?'Tarea hecha':'Tarea pendiente otra vez',()=>put({...t}))}}
+  if(a==='pagoP'){const pr=items.get(b.dataset.id);if(pr)openForm('pago',null,null,{pid:pr.id})}
   if(a==='antP'){const p=items.get(b.dataset.id);if(p){put({...p,antRec:today()});toast('Anticipo recibido hoy',()=>put(p))}}
   if(a==='segC'){const c=items.get(b.dataset.id);if(c){put({...c,ultimo:today()});toast('Seguimiento anotado: hoy')}}
   if(a==='addR'){const x=items.get(b.dataset.pid);if(x)openForm('recordar',null,null,{pid:x.id,texto:recTexto(x),fecha:masDias(3),hora:'09:00'})}
@@ -527,11 +538,18 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='sacarG'&&vault){const g=vault.grupos.find(x=>x.id===grupoAbierto);if(g){$('#grupoV').hidden=true;grupoPriv=false;sacarDelBaul([g],vault.movs.filter(m=>m.grupo===g.id))}}
   if(a==='editM')openForm('mov',items.get(b.dataset.id));if(a==='editP')openForm('proy',items.get(b.dataset.id));if(a==='go')location.hash=b.dataset.v;
   if(a==='csvM'){const pn=id=>(items.get(id)||{}).nombre||'';copyCsv([['Fecha','Tipo','Categoría','Descripción','Medio de pago','Grupo','Proyecto','Monto'],...all('mov').sort((x,y)=>x.fecha.localeCompare(y.fecha)).map(m=>[m.fecha,m.tipo,m.categoria,m.descripcion,m.metodo,pn(m.grupo),pn(m.proyecto),m.monto])],'Movimientos')}
-  if(a==='csvP')copyCsv([['Nombre','Objeto','Entidad o cliente','Empresa','Tipo','Estado','Probabilidad %','Valor','Tiempo de ejecución (meses)','Utilidad %','Utilidad','Anticipo %','Anticipo','Anticipo recibido','Inicio','Notas'],...all('proy').map(p=>[p.nombre,p.objeto,p.cliente,p.empresa,p.tipoP,p.estado,p.prob,p.valor,p.meses,p.util,Math.round(ut(p)),p.ant||'',antV(p)||'',p.antRec||'',p.inicio,p.notas])],'Contratos')};
+  if(a==='csvP')copyCsv([['Nombre','Objeto','Entidad o cliente','Empresa','Tipo','Estado','Probabilidad %','Valor','Tiempo de ejecución (meses)','Utilidad %','Utilidad','Anticipo %','Anticipo','Anticipo recibido','Cobrado','Pendiente','Inicio','Notas'],...all('proy').map(p=>[p.nombre,p.objeto,p.cliente,p.empresa,p.tipoP,p.estado,p.prob,p.valor,p.meses,p.util,Math.round(ut(p)),p.ant||'',antV(p)||'',p.antRec||'',cobrado(p),COBRO.includes(p.estado)?pendiente(p):'',p.inicio,p.notas])],'Contratos')};
 $('#main').addEventListener('click',onAct);$('#gMain').addEventListener('click',onAct);
 $('#hAcc').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;cur=new Date(cur.getFullYear(),cur.getMonth()+(b.dataset.act==='mPrev'?-1:1),1);render()});
 $('#main').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;$('#movList').innerHTML=listaMovs(mes().movs)}});
 $('#main').addEventListener('change',e=>{if(e.target.classList.contains('restIn')){const f=e.target.files[0];e.target.value='';if(f)restaurarCopia(f);return}if(e.target.classList.contains('fotoIn')){const f=e.target.files[0];e.target.value='';if(f)leerFactura(f);return}if(e.target.id==='fEst'){fEst=e.target.value;render()}if(e.target.id==='fCli'){fCli=e.target.value;render()}});
+
+/* ---------- Pagos de contratos ---------- */
+function pagoForm(x){const pr=items.get(x?.pid);if(!pr)return '';const pe=pendiente(pr);
+  return `<div class="tarjeta"><div class="t-emp">${esc(pr.empresa)}</div><div class="t-nom">${esc(pr.nombre)}</div><div class="datos"><div><span>Valor</span><b>${esc(mcorto(pr.valor))}</b></div><div><span>Cobrado</span><b>${esc(mcorto(cobrado(pr)))}</b></div><div><span>Pendiente</span><b>${esc(mcorto(pe))}</b></div></div></div>
+  <label class="campo">¿Cuánto te pagaron?<input name="valor" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${pe?esc(pe.toLocaleString('es-CO')):''}"></label>
+  <div class="fila2"><label class="campo">Fecha del pago<input type="date" name="fecha" value="${esc(today())}"></label><label class="campo">Concepto<input name="nota" maxlength="80" placeholder="Ej.: Acta parcial 1"></label></div>
+  ${pr.ant&&!pr.antRec?'<p class="nota">El anticipo pendiente se marca con el botón “Recibí el anticipo” en la tarjeta del contrato.</p>':''}`}
 
 /* ---------- Cotización aceptada: pasa sola a Contratos ---------- */
 function aceptarCliente(c){const ya=c.proyId&&items.get(c.proyId);if(ya){put(c);return ya}
