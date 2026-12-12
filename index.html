@@ -415,10 +415,10 @@ function syncForm(){return `<p class="nota">Pega el enlace de tu script de Googl
   <p class="nota"><b>Antes de activarlo, guarda una copia de seguridad en cada equipo</b> (abajo, en “Guardar copia”).</p>
   <label class="campo">Enlace de sincronización<input name="syurl" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec?k=…" value="${esc(syUrl())}"></label>
   <p class="nota">Déjalo vacío para dejar de sincronizar. Las fotos siguen guardadas solo en cada equipo.</p>`}
-const TIT={compra:o=>o?'Editar compra':'Nueva compra',abono:()=>'Registrar abono',pago:()=>'Registrar pago',tarea:o=>o?.id?'Editar tarea':'Nueva tarea',sync:()=>'Google Drive',traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
+const TIT={gacompra:()=>'Pasar grupo a Compras',compra:o=>o?'Editar compra':'Nueva compra',abono:()=>'Registrar abono',pago:()=>'Registrar pago',tarea:o=>o?.id?'Editar tarea':'Nueva tarea',sync:()=>'Google Drive',traer:()=>'Traer al baúl',grupo:o=>o?'Editar grupo':'Nuevo grupo',recordar:o=>o?'Editar recordatorio':'Recordarme',gcfg:()=>'Google Calendar',diario:()=>'Recordatorio diario',dictar:()=>'Dictar',cli:o=>o?'Editar cotización':'Nueva cotización enviada',mov:o=>o?'Editar movimiento':'Anotar',proy:o=>o?'Editar contrato':'Nuevo contrato o proyecto',budget:()=>'Presupuesto mensual',ventry:o=>o?'Editar nota':'Nueva nota',vsetup:()=>'Crea tu palabra secreta',vchange:()=>'Cambiar palabra secreta'};
 function openForm(kind,o,tipo,pre){
   editing={kind,o,pre,priv:!!(pre&&pre.priv)};tipo=o?.tipo||pre?.tipo||tipo||'Gasto';
-  const body={compra:()=>compraForm(o),abono:()=>abonoForm(editing.pre),pago:()=>pagoForm(o||pre),tarea:()=>tareaForm(o||pre),sync:syncForm,traer:traerForm,grupo:()=>grupoForm(o),recordar:()=>recForm(o||pre),gcfg:gcfgForm,diario:diarioForm,dictar:dictarForm,cli:()=>cliForm(o||pre),mov:()=>movForm(o||pre,tipo),proy:()=>proyForm(o||pre),budget:budgetForm,ventry:()=>vEntryForm(o),vsetup:vSetupForm,vchange:vSetupForm}[kind]();
+  const body={gacompra:()=>gACompraForm(editing.pre),compra:()=>compraForm(o),abono:()=>abonoForm(editing.pre),pago:()=>pagoForm(o||pre),tarea:()=>tareaForm(o||pre),sync:syncForm,traer:traerForm,grupo:()=>grupoForm(o),recordar:()=>recForm(o||pre),gcfg:gcfgForm,diario:diarioForm,dictar:dictarForm,cli:()=>cliForm(o||pre),mov:()=>movForm(o||pre,tipo),proy:()=>proyForm(o||pre),budget:budgetForm,ventry:()=>vEntryForm(o),vsetup:vSetupForm,vchange:vSetupForm}[kind]();
   $('#pTit').textContent=TIT[kind](o);
   const conDel=o||(kind==='diario'&&cfg().diario);
   $('#frm').innerHTML=body+`<div class="error" id="fErr" hidden></div><button class="btn">${kind==='dictar'?'Entender lo que dije':kind==='recordar'||kind==='diario'?'Guardar en Google Calendar':'Guardar'}</button>${conDel?'<button type="button" class="btn peligro" id="fDel">Eliminar</button>':''}`;
@@ -454,6 +454,15 @@ $('#frm').addEventListener('click',e=>{if(e.target.closest('#micBtn')){toggleMic
   closeForm();del(o.id);if(o.recs?.length)borrarRecs(o,false);toast(kind==='grupo'?'Grupo eliminado (sus gastos quedan sin grupo)':kind==='mov'?'Movimiento eliminado':kind==='cli'?'Cotización eliminada':kind==='tarea'?'Tarea eliminada':'Contrato eliminado',()=>put(o))});
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;
   const fd=Object.fromEntries(new FormData($('#frm'))),{kind,o}=editing,bad=m=>{const x=$('#fErr');x.textContent=m;x.hidden=false};
+  if(kind==='gacompra'){const g=items.get(editing.pre?.gid);if(!g){closeForm();return}
+    const ms=all('mov').filter(m=>m.grupo===g.id),gs=ms.filter(m=>m.tipo!=='Ingreso'),ins=ms.filter(m=>m.tipo==='Ingreso'),pag=gs.reduce((t,m)=>t+m.monto,0);
+    const v=digits(fd.valor);if(!v)return bad('Escribe el valor total de la compra.');if(v<pag)return bad('El valor total no puede ser menor a lo ya pagado ('+money(pag)+').');
+    const c={id:newId('co'),kind:'compra',nombre:(fd.nombre||g.nombre).trim(),vendedor:(fd.vendedor||'').trim(),valor:v,fecha:fd.fecha||today(),notas:g.descripcion||'',cerrado:false,
+      fotos:[...fotosDe(g),...gs.flatMap(m=>fotosDe(m))],abonos:gs.map(m=>({id:'ab'+m.id,fecha:m.fecha,valor:m.monto,nota:m.descripcion||m.categoria,metodo:m.metodo||''})),desdeGrupo:g.id,creado:new Date().toISOString()};
+    closeForm();$('#grupoV').hidden=true;grupoAbierto=null;
+    put(c);for(const m of gs)del(m.id);for(const m of ins)put({...m,grupo:''});del(g.id);
+    gTab='compras';if(location.hash==='#gastos')render();else location.hash='gastos';
+    toast(gs.length+(gs.length===1?' gasto pasó':' gastos pasaron')+' a abonos de “'+c.nombre+'”',()=>{del(c.id);put(g);for(const m of ms)put(m)});return}
   if(kind==='compra'){if(!fd.nombre.trim())return bad('Escribe qué estás comprando.');const v=digits(fd.valor);if(!v)return bad('Escribe el valor total de la compra.');
     const cur2=o&&items.get(o.id);const c={id:o?.id||newId('co'),kind:'compra',nombre:fd.nombre.trim(),vendedor:fd.vendedor.trim(),valor:v,fecha:fd.fecha||today(),notas:fd.notas.trim(),cerrado:fd.cerrado==='si',abonos:(cur2&&cur2.abonos)||[],creado:o?.creado||new Date().toISOString()};
     c.fotos=guardarFotos(c.id);closeForm();put(c);toast(o?'Compra guardada':'Compra creada. Registra los abonos con “Registrar abono”');return}
@@ -539,6 +548,7 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='tgT'){const t=items.get(b.dataset.id);if(t){const h=!t.hecha;put({...t,hecha:h,hechaEl:h?today():''});toast(h?'Tarea hecha':'Tarea pendiente otra vez',()=>put({...t}))}}
   if(a==='gTab'){gTab=b.dataset.t;render();window.scrollTo(0,0)}
   if(a==='goCompras'){gTab='compras';if(location.hash==='#gastos')render();else location.hash='gastos'}
+  if(a==='gACompra'&&!grupoPriv){const g=items.get(grupoAbierto);if(g)openForm('gacompra',null,null,{gid:g.id})}
   if(a==='addCompra')openForm('compra');if(a==='editCompra')openForm('compra',items.get(b.dataset.id));
   if(a==='abonoC'){const c=items.get(b.dataset.id);if(c)openForm('abono',null,null,{cid:c.id})}
   if(a==='csvCo')copyCsv([['Compra','Vendedor','Fecha','Valor','Pagado','Saldo','Abonos','Notas'],...all('compra').map(c=>[c.nombre,c.vendedor,c.fecha,c.valor,pagadoC(c),saldoC(c),(c.abonos||[]).length,c.notas])],'Compras');
@@ -571,6 +581,13 @@ function seccionCompras(){const cs=all('compra').sort((a,b)=>(a.cerrado-b.cerrad
   ${act.length?`<div class="kpis">${kpi('Pagado',mcorto(pag),'en '+act.length+(act.length===1?' compra':' compras'),'pos')}${kpi('Saldo por pagar',mcorto(sal),'',sal?'neg':'')}${kpi('Abonado este mes',mcorto(mes_))}${kpi('Valor total',mcorto(act.reduce((s,c)=>s+c.valor,0)))}</div>`:''}
   <div class="mosaico"><button class="tile ancho" data-act="addCompra">${ico('sumar')}Nueva compra (un lote, un carro…)</button></div>
   <div class="lista">${cs.length?cs.map(compraCard).join(''):vacio('Aún no tienes compras. Crea una, por ejemplo “Lote Villavicencio”, y ve registrando cada abono.')}</div>`}
+function gACompraForm(x){const g=items.get(x?.gid);if(!g)return '';const ms=all('mov').filter(m=>m.grupo===g.id),gs=ms.filter(m=>m.tipo!=='Ingreso'),ins=ms.filter(m=>m.tipo==='Ingreso'),pag=gs.reduce((t,m)=>t+m.monto,0);
+  const f0=gs.map(m=>m.fecha).sort()[0]||today();
+  return `<p class="nota">El grupo se convierte en una compra. Sus ${gs.length} ${gs.length===1?'gasto pasa':'gastos pasan'} a ser abonos (con fecha, monto y fotos) y dejan de contar como gastos del mes.${ins.length?(ins.length===1?' El ingreso del grupo queda':' Los '+ins.length+' ingresos del grupo quedan')+' en Día a día, sin grupo.':''}</p>
+  <div class="tarjeta"><div class="t-nom">${esc(g.nombre)}</div><div class="datos d2"><div><span>Abonos</span><b>${gs.length}</b></div><div><span>Ya pagado</span><b style="color:var(--green-tx)">${esc(mcorto(pag))}</b></div></div></div>
+  <label class="campo">Nombre de la compra<input name="nombre" maxlength="100" value="${esc(g.nombre)}"></label>
+  <label class="campo">Valor total de la compra<input name="valor" id="fMonto" class="grande" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="${esc((g.presupuesto||pag).toLocaleString('es-CO'))}"></label>
+  <div class="fila2"><label class="campo">A quién le compras<input name="vendedor" maxlength="80"></label><label class="campo">Fecha de la compra<input type="date" name="fecha" value="${esc(f0)}"></label></div>`}
 function compraCard(c){const pg=pagadoC(c),sd=saldoC(c),pct=c.valor?Math.min(100,pg/c.valor*100):0,ult=(c.abonos||[]).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha))[0],nf=fotosDe(c).length;
   return `<div class="tarjeta"${c.cerrado?' style="opacity:.65"':''}><button class="cli-main" data-act="editCompra" data-id="${esc(c.id)}"><div class="t-nom">${esc(c.nombre)}</div>${c.vendedor?`<div class="t-sub">${esc(c.vendedor)}</div>`:''}
   <div class="datos"><div><span>Valor</span><b>${esc(mcorto(c.valor))}</b></div><div><span>Pagado</span><b style="color:var(--green-tx)">${esc(mcorto(pg))}</b></div><div><span>Saldo</span><b>${sd?esc(mcorto(sd)):'Pagado'}</b></div></div>
@@ -667,7 +684,7 @@ function renderGrupo(){const P=grupoPriv;if(P&&!vault){$('#grupoV').hidden=true;
   let h='',last='';ms.forEach(m=>{const mesd=m.fecha.slice(0,7);if(mesd!==last){last=mesd;h+=`<div class="dia">${esc(cap(new Date(m.fecha+'T12:00').toLocaleDateString('es-CO',{month:'long',year:'numeric'})))}</div>`}h+=movCard(m,P)});
   $('#gMain').innerHTML=`<div class="kpis">${kpi('Total gastado',mcorto(t),ms.length+(ms.length===1?' movimiento':' movimientos'))}${kpi('Este mes',money(mm))}${p?kpi('Presupuesto',mcorto(p),t>p?'Pasado '+mcorto(t-p):'Quedan '+mcorto(p-t),t>p?'neg':''):''}${ing?kpi('Ingresos del grupo',mcorto(ing),'','pos'):''}${ing?(t-ing>=0?kpi('Saldo neto',mcorto(t-ing),'gastado menos ingresos'):kpi('Saldo a favor',mcorto(ing-t),'ingresos menos gastado','pos')):''}</div>
   ${p?`<div class="prog${t>p?' over':''}" style="margin:0"><div style="width:${Math.min(100,t/p*100)}%"></div></div>`:''}
-  <div class="mosaico"><button class="tile" data-act="addGG">${ico('menos')}Anotar gasto aquí</button><button class="tile claro" data-act="editGrupo">${ico('nota')}Editar grupo y fotos</button>${P?`<button class="tile claro ancho" data-act="sacarG">${ico('subir')}Sacar del baúl (volver a la app)</button>`:''}</div>
+  <div class="mosaico"><button class="tile" data-act="addGG">${ico('menos')}Anotar gasto aquí</button><button class="tile claro" data-act="editGrupo">${ico('nota')}Editar grupo y fotos</button>${P?`<button class="tile claro ancho" data-act="sacarG">${ico('subir')}Sacar del baúl (volver a la app)</button>`:`<button class="tile claro ancho" data-act="gACompra">${ico('llave')}Pasar a Compras (lote, carro, casa…)</button>`}</div>
   ${fotos.length?`<h2>Fotos</h2><div class="fotos" id="gFotos">${fotos.map(([k])=>`<button class="ft" data-act="verFoto" data-key="${P?'x:':''}${esc(k)}"><img alt="" data-k="${esc(k)}"></button>`).join('')}</div>`:''}
   <h2>Movimientos</h2><div class="lista">${h||vacio('Aún no hay gastos en este grupo. Toca “Anotar gasto aquí”.')}</div>`;
   $('#gMain').querySelectorAll('img[data-k]').forEach(im=>(P?vFotoGet(im.dataset.k):fotoGet(im.dataset.k)).then(b=>{if(b)im.src=URL.createObjectURL(b)}))}
