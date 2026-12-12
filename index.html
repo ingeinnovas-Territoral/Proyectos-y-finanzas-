@@ -195,6 +195,7 @@ const ESTADOS=[['Prospecto',10],['En formulación',25],['Propuesta enviada',40],
 const ACTIVOS=['Prospecto','En formulación','Propuesta enviada','Adjudicado','En ejecución'];
 const EST_C=['Esperando respuesta','En negociación','Aceptó','No aceptó'];
 const ABIERTA=['Esperando respuesta','En negociación'];
+const APP_VERSION='12-12-2026 17:28';
 const LS='gastos-proyectos-v1';
 let items=new Map(),coll=null,editing=null,undoFn=null,tTimer=0,view='inicio',q='',fEst='',fCli='',gTab='dia';
 let cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
@@ -339,6 +340,8 @@ function vMas(){
   ${coll?'':`<button class="tarjeta fila" data-act="syncCfg"><div><div class="t-nom">Sincronizar con Google Drive</div><div class="t-sub">${syUrl()?'Activo · iPhone, iPad y widget con los mismos datos':'Para ver lo mismo en el iPhone, el iPad y el widget'}</div></div>${ico('subir')}</button>`}
   <button class="tarjeta fila" data-act="csvM"><div><div class="t-nom">Copiar movimientos</div><div class="t-sub">Para pegar en Excel</div></div>${ico('doc')}</button>
   <button class="tarjeta fila" data-act="csvP"><div><div class="t-nom">Copiar contratos</div><div class="t-sub">Para pegar en Excel</div></div>${ico('doc')}</button>
+  <h2>Actualización</h2>
+  <button class="tarjeta fila" data-act="actualizar"><div><div class="t-nom">Buscar actualización</div><div class="t-sub">Versión ${esc(APP_VERSION)} · toca para cargar la última</div></div>${ico('subir')}</button>
   <h2>Copia de seguridad</h2>
   <p class="nota">Guarda todo (gastos, grupos, contratos, clientes, fotos y el baúl cifrado) en un archivo. Sirve para pasar tus datos de Safari a la app del ícono, o a otro celular.</p>
   <div class="mosaico"><button class="tile claro" data-act="backup">${ico('doc')}Guardar copia</button><label class="tile claro">${ico('subir')}Restaurar copia<input type="file" accept=".json,application/json" class="restIn" hidden></label></div>
@@ -546,6 +549,7 @@ const onAct=e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.da
   if(a==='addC')openForm('cli');if(a==='editC')openForm('cli',items.get(b.dataset.id));
   if(a==='addT')openForm('tarea',null,null,{proy:b.dataset.pid});if(a==='editT')openForm('tarea',items.get(b.dataset.id));if(a==='syncCfg')openForm('sync');
   if(a==='tgT'){const t=items.get(b.dataset.id);if(t){const h=!t.hecha;put({...t,hecha:h,hechaEl:h?today():''});toast(h?'Tarea hecha':'Tarea pendiente otra vez',()=>put({...t}))}}
+  if(a==='actualizar'){toast('Buscando la última versión…');setTimeout(()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash)},300)}
   if(a==='gTab'){gTab=b.dataset.t;render();window.scrollTo(0,0)}
   if(a==='goCompras'){gTab='compras';if(location.hash==='#gastos')render();else location.hash='gastos'}
   if(a==='gACompra'&&!grupoPriv){const g=items.get(grupoAbierto);if(g)openForm('gacompra',null,null,{gid:g.id})}
